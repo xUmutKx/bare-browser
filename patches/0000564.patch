@@ -1,0 +1,36 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
+index bfe9e0c..35486b5 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
+@@ -180,17 +180,17 @@ public class BareWelcomeOverlay {
+     private static final int PAGE_FINISH = 10;
+     private static final int PAGE_COUNT = 11;
+ 
+-    private static final long SLIDE_MS = 380;
+-    private static final long LOGO_IN_MS = 650;
+-    private static final long COPY_IN_MS = 550;
++    private static final long SLIDE_MS = 200;
++    private static final long LOGO_IN_MS = 200;
++    private static final long COPY_IN_MS = 180;
+     private static final long SEGMENT_MS = 220;
+-    private static final long WIPE_MS = 440;
++    private static final long WIPE_MS = 220;
+ 
+     /** How long the splash exit gets to drive the reveal before layout does it instead. */
+     private static final long SPLASH_HANDOVER_MS = 0;
+ 
+     /** Backstop for the reveal if neither layout nor the splash exit ever arrives. */
+-    private static final long REVEAL_WATCHDOG_MS = 1500;
++    private static final long REVEAL_WATCHDOG_MS = 600;
+ 
+     /** Request code for Android's default browser dialog. Only its return matters, not its result. */
+     private static final int REQUEST_DEFAULT_BROWSER = 0x6261;
+@@ -692,7 +692,7 @@ public class BareWelcomeOverlay {
+                 part.animate()
+                         .alpha(1f)
+                         .translationY(0f)
+-                        .setStartDelay(120 + 70L * i)
++                        .setStartDelay(30L * i)
+                         .setDuration(COPY_IN_MS)
+                         .setInterpolator(easeOut())
+                         .start();

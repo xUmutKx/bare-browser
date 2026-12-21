@@ -40,3 +40,9 @@ come with a setup backup. That is a property of the backup format, not of the te
   launcher page.
 - Default-browser status, notification permissions and Android's per-app storage are per package, so
   they are set up again.
+
+## Building without a PC
+
+`.github/workflows/build-apk.yml` builds the APK on a GitHub runner (manual run, untested). The free
+runner is too small for Chromium; it needs a larger paid runner or a self-hosted Linux machine. See
+the comments at the top of the workflow.

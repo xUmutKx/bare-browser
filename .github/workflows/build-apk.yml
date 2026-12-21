@@ -1,0 +1,105 @@
+# Bare. Manual Chromium build on a GitHub runner. UNTESTED.
+#
+# Reality check before you run this:
+#  * The free runner (ubuntu-latest: 4 cores, 16 GB RAM, ~14 GB disk) cannot build Chromium.
+#    A job is also capped at 6 hours. Use a LARGER runner (paid, 32+ cores, 64+ GB RAM,
+#    250+ GB disk): create one in Settings > Actions > Runners and put its label in the
+#    repository variable BUILD_RUNNER. Or register your own Linux machine as a self-hosted runner.
+#  * Nothing here keeps Chromium between runs, so every run fetches and builds from scratch.
+name: build-apk
+on:
+  workflow_dispatch:
+    inputs:
+      suffix:
+        description: "Package suffix -> org.barebrowser.<suffix> (empty = real org.barebrowser)"
+        default: "test"
+      abi:
+        description: "arm64 or arm"
+        default: "arm64"
+      no_pdf:
+        description: "Build without the built-in PDF viewer (smaller; may fail on an assert)"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ${{ vars.BUILD_RUNNER }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bare
+      - name: Install depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$HOME/depot_tools"
+          echo "$HOME/depot_tools" >> "$GITHUB_PATH"
+      - name: Fetch Chromium 159.0.8154.112 without history
+        run: |
+          mkdir -p /mnt/work && sudo chown "$USER" /mnt/work && cd /mnt/work
+          fetch --nohooks --no-history android
+          cd src
+          git fetch --depth 1 origin tag 159.0.8154.112
+          git checkout FETCH_HEAD
+          gclient sync -D --force --reset --no-history
+          sudo ./build/install-build-deps.sh --android --no-prompt
+      - name: Apply the Bare series
+        working-directory: /mnt/work/src
+        run: |
+          git apply --index "$GITHUB_WORKSPACE"/bare/patches/*.patch
+          mkdir -p chrome/browser/resources/bare
+          cp "$GITHUB_WORKSPACE/bare/third_party/ublock_origin/uBlockOrigin-1.75.0.crx" \
+             chrome/browser/resources/bare/ublock_origin.crx
+      - name: Configure
+        working-directory: /mnt/work/src
+        env:
+          SUFFIX: ${{ inputs.suffix }}
+          ABI: ${{ inputs.abi }}
+          NO_PDF: ${{ inputs.no_pdf }}
+        run: |
+          mkdir -p out/Bare
+          cat > out/Bare/args.gn <<EOF
+          target_os = "android"
+          target_cpu = "$ABI"
+          is_desktop_android = true
+          is_official_build = true
+          is_debug = false
+          is_java_debug = false
+          is_component_build = false
+          dcheck_always_on = false
+          android_static_analysis = "off"
+          symbol_level = 0
+          blink_symbol_level = 0
+          v8_symbol_level = 0
+          use_remoteexec = false
+          use_reclient = false
+          proprietary_codecs = true
+          ffmpeg_branding = "Chrome"
+          use_mlkit_for_aicore = false
+          enable_glic_internal_resources = false
+          enable_reporting = false
+          enable_service_discovery = false
+          enable_mdns = false
+          enable_arcore = false
+          enable_cardboard = false
+          enable_openxr = false
+          disable_fieldtrial_testing_config = true
+          EOF
+          [ "$ABI" = arm ] && echo 'clang_use_default_sample_profile = false' >> out/Bare/args.gn
+          python3 "$GITHUB_WORKSPACE/bare/tools/version.py" gn "$ABI" >> out/Bare/args.gn
+          if [ -n "$SUFFIX" ]; then
+            echo "chrome_public_manifest_package = \"org.barebrowser.$SUFFIX\"" >> out/Bare/args.gn
+          else
+            echo 'chrome_public_manifest_package = "org.barebrowser"' >> out/Bare/args.gn
+          fi
+          [ "$NO_PDF" = true ] && echo 'enable_pdf = false' >> out/Bare/args.gn
+          sed -i 's/^ *//' out/Bare/args.gn
+          gn gen out/Bare
+      - name: Build
+        working-directory: /mnt/work/src
+        run: autoninja -C out/Bare chrome_public_apk
+      - name: Size report
+        run: python3 bare/tools/apk-size-report.py /mnt/work/src/out/Bare/apks/ChromePublic.apk | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bare-${{ inputs.abi }}-apk
+          path: /mnt/work/src/out/Bare/apks/ChromePublic.apk
