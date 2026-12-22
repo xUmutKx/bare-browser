@@ -8,8 +8,7 @@ Measured on the published 2.2.0 APKs. Lines marked *estimate* are not measured.
 | `libchrome.so` | 209 MB | 109 MB |
 | `.text` | 166 MB | 92 MB |
 
-Both have the same features. The 32-bit build uses Chromium's size-first mode (`-Os`, cold code
-shrunk using a profile); arm64 uses its speed-first mode (`-O2`). Part of the gap is that 32-bit
+Both have the same features. The 32-bit build uses Chromium's size-first mode (`-Os`, no profile); arm64 uses its speed-first mode (`-O2`). Part of the gap is that 32-bit
 Thumb code is denser, so arm64 will not reach 92 MB.
 
 ## Can the engine be rewritten or replaced?

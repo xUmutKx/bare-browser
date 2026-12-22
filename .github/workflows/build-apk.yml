@@ -1,4 +1,4 @@
-# Bare. Manual arm64 build on FREE GitHub runners, split into 6-hour stages. UNTESTED.
+# Bare. Manual build on FREE GitHub runners, split into 6-hour stages. UNTESTED.
 #
 # A job is capped at 6 hours and a 4-core runner cannot finish Chromium in one, so each
 # stage builds as far as it can, uploads the tree, and the next one carries on. The likely
@@ -11,8 +11,13 @@ on:
       suffix:
         description: "Package suffix -> org.barebrowser.<suffix>"
         default: "test"
+      abi:
+        description: "arm = 32-bit, arm64 = 64-bit"
+        type: choice
+        options: [arm, arm64]
+        default: arm
       small:
-        description: "Size and memory over speed"
+        description: "arm64 only: size and memory over speed (arm is already size-first)"
         type: boolean
         default: true
 
@@ -22,6 +27,7 @@ jobs:
     with:
       stage: 1
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s2:
     needs: s1
@@ -30,6 +36,7 @@ jobs:
     with:
       stage: 2
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s3:
     needs: s2
@@ -38,6 +45,7 @@ jobs:
     with:
       stage: 3
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s4:
     needs: s3
@@ -46,6 +54,7 @@ jobs:
     with:
       stage: 4
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s5:
     needs: s4
@@ -54,6 +63,7 @@ jobs:
     with:
       stage: 5
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s6:
     needs: s5
@@ -62,6 +72,7 @@ jobs:
     with:
       stage: 6
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s7:
     needs: s6
@@ -70,6 +81,7 @@ jobs:
     with:
       stage: 7
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}
   s8:
     needs: s7
@@ -78,4 +90,5 @@ jobs:
     with:
       stage: 8
       suffix: ${{ inputs.suffix }}
+      abi: ${{ inputs.abi }}
       small: ${{ inputs.small }}

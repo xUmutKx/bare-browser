@@ -5,6 +5,7 @@ on:
     inputs:
       stage: { type: number, required: true }
       suffix: { type: string, required: true }
+      abi: { type: string, required: true }
       small: { type: boolean, required: true }
     outputs:
       done:
@@ -40,6 +41,7 @@ jobs:
         if: inputs.stage == 1
         env:
           SUFFIX: ${{ inputs.suffix }}
+          ABI: ${{ inputs.abi }}
           SMALL: ${{ inputs.small }}
         run: |
           cd /work
@@ -68,10 +70,15 @@ jobs:
           sed -n '/^```gn$/,/^```$/p' "$GITHUB_WORKSPACE/bare/docs/build-from-source.md" \
             | grep -v -e '^```' -e '^android_override_' -e '^chrome_public_manifest_package' > out/Bare/args.gn
           grep -q target_os out/Bare/args.gn
-          python3 "$GITHUB_WORKSPACE/bare/tools/version.py" gn arm64 >> out/Bare/args.gn
+          python3 "$GITHUB_WORKSPACE/bare/tools/version.py" gn "$ABI" >> out/Bare/args.gn
+          if [ "$ABI" = arm ]; then
+            # The two extra lines the released 32-bit build uses (docs/build-from-source.md).
+            sed -i 's/^target_cpu = .*/target_cpu = "arm"/' out/Bare/args.gn
+            echo "clang_use_default_sample_profile = false" >> out/Bare/args.gn
+          fi
           echo "chrome_public_manifest_package = \"org.barebrowser${SUFFIX:+.$SUFFIX}\"" >> out/Bare/args.gn
           echo "concurrent_links = 1" >> out/Bare/args.gn
-          if [ "$SMALL" = true ]; then
+          if [ "$SMALL" = true ] && [ "$ABI" = arm64 ]; then
             # Favour size and memory over speed, and drop .eh_frame (18+4 MB in 2.2.0).
             printf '%s\n' "is_high_end_android = false" "exclude_unwind_tables = true" \
               >> out/Bare/args.gn
@@ -113,5 +120,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.build.outputs.done == 'true'
         with:
-          name: bare-arm64-apk
+          name: bare-${{ inputs.abi }}-apk
           path: /work/src/out/Bare/apks/ChromePublic.apk
