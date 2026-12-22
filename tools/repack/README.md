@@ -1,0 +1,31 @@
+# Patching the released APK without building
+
+Tied to `Bare-2.2.0-armeabi-v7a.apk`: the edited class names are R8 output and change every release.
+Needs apktool 2.12.1, zipalign, apksigner and your own keystore.
+
+```bash
+apktool d -r -o dec Bare-2.2.0-armeabi-v7a.apk
+apktool d -o full Bare-2.2.0-armeabi-v7a.apk                  # decoded resources, for icon.py
+apktool d -o fw ~/.local/share/apktool/framework/1.apk        # framework colour names
+python3 tools/repack/rename.py dec                            # install next to the official app
+python3 tools/repack/welcome_speed.py dec
+python3 tools/repack/black_menu.py dec
+python3 tools/repack/captions.py dec
+python3 tools/repack/scroll_invisible.py dec
+python3 tools/repack/favicons.py dec                         # black-tile icons in icons/
+python3 tools/repack/progress_white.py dec                   # white loading bar in dark theme
+python3 tools/repack/plain.py dec                             # backup without a passphrase
+python3 tools/repack/amoled.py dec fw/res/values/public.xml   # needs `pip install brotli`
+python3 tools/repack/icon.py dec full/res Bare-2.2.0-armeabi-v7a.apk   # needs pillow, numpy, scipy
+apktool b dec -o unsigned.apk
+zipalign -p -f 4 unsigned.apk aligned.apk
+apksigner sign --ks your.p12 --out Bare.apk aligned.apk
+```
+
+The result installs as `org.barebrowser.test` under the name Bare, next to the official app.
+
+`plain.py` adds a save and open choice that uses a passphrase built into the app, so anyone holding
+such a backup file can open it.
+
+`amoled.py` turns dark greys black in the resource table, resource XML and built-in web pages. It
+does this for every dark theme, not only Dark AMOLED. DevTools is always dark.
