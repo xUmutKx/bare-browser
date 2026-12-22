@@ -264,7 +264,7 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
 """)
 
 # the editor: the same list with its own rows (Turkish on a Turkish phone, English otherwise)
-ROW_TEXT='0x7f01086b'; EYE='0x7f090174'; EYE_OFF='0x7f090175'; ARROW='0x7f09013f'
+ITEM_TEXT='0x7f010865'; ROW_TEXT='0x7f01086b'; EYE='0x7f090174'; EYE_OFF='0x7f090175'; ARROW='0x7f09013f'
 MENU='Lbare/Menu;'
 open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class public final Lbare/Edit;
 .super Landroid/widget/BaseAdapter;
@@ -291,9 +291,14 @@ open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class p
     iget-object v0, v0, Lov9;->q:Ls59;
     iput-object v0, p0, Lbare/Edit;->model:Ls59;
     # look exactly like the row that was pressed
+    const v1, """+ITEM_TEXT+"""
+    invoke-virtual {p2, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+    move-result-object v1
+    if-nez v1, :found
     const v1, """+ROW_TEXT+"""
     invoke-virtual {p2, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
     move-result-object v1
+    :found
     check-cast v1, Landroid/widget/TextView;
     invoke-virtual {v1}, Landroid/widget/TextView;->getTextSize()F
     move-result v2
