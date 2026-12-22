@@ -44,11 +44,23 @@ jobs:
         run: |
           cd /work
           fetch --nohooks --no-history android
+          # Both modes need an optimisation profile, which a default checkout skips.
+          cat > .gclient <<'EOF'
+          solutions = [{
+            "name": "src",
+            "url": "https://chromium.googlesource.com/chromium/src.git",
+            "managed": False,
+            "custom_deps": {},
+            "custom_vars": {"checkout_pgo_profiles": True},
+          }]
+          target_os = ["android"]
+          EOF
           cd src
           git fetch --depth 1 origin tag 159.0.8154.112
           git checkout FETCH_HEAD
           gclient sync -D --force --reset --no-history --nohooks
           gclient runhooks
+          test -s chrome/android/profiles/afdo.prof
           git apply "$GITHUB_WORKSPACE"/bare/patches/*.patch
           mkdir -p chrome/browser/resources/bare out/Bare
           cp "$GITHUB_WORKSPACE/bare/third_party/ublock_origin/uBlockOrigin-1.75.0.crx" \
@@ -62,7 +74,7 @@ jobs:
           if [ "$SMALL" = true ]; then
             # Favour size and memory over speed, and drop .eh_frame (18+4 MB in 2.2.0).
             printf '%s\n' "is_high_end_android = false" "exclude_unwind_tables = true" \
-              "chrome_pgo_phase = 0" >> out/Bare/args.gn
+              >> out/Bare/args.gn
           fi
       - name: System packages
         run: |
