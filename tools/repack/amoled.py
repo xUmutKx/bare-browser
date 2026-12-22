@@ -78,6 +78,22 @@ def css(text,count):
     text=re.sub(r'(rgba?\(\s*)(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})',rgbsub,text)
     # --google-grey-900-rgb: 32, 33, 36;
     text=re.sub(r'(-rgb:\s*)(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})(?=\s*;)',rgbsub,text)
+    # space-separated form used by the DevTools tokens: rgb(31 31 31 / 100%)
+    def rgbsp(m):
+        if dark(int(m.group(2)),int(m.group(3)),int(m.group(4))): count['web']+=1; return m.group(1)+'0 0 0'
+        return m.group(0)
+    text=re.sub(r'(rgba?\(\s*)(\d{1,3}) +(\d{1,3}) +(\d{1,3})(?=\s*[/)])',rgbsp,text)
+    # 4% white sheets laid over a black page read as grey (chrome://flags list)
+    text,k=re.subn(r'(background(?:-color)?:\s*)rgba\(255,\s*255,\s*255,\s*0?\.04\)',r'\1transparent',text)
+    count['web']+=k
+    # DevTools: dark unless the user picks otherwise, and black surfaces when dark
+    theme='name:"ui-theme",type:r.Settings.SettingType.ENUM,defaultValue:"systemPreferred"'
+    if theme in text:
+        text=text.replace(theme,theme.replace('"systemPreferred"','"dark"')); count['devtools']+=1
+    if '--sys-color-cdt-base-container:' in text and '&.theme-with-dark-background' in text:
+        names=['surface','base-container','base-container-elevated','cdt-base-container','surface1','surface2','surface3','surface4','surface5']
+        text+='\n:root.theme-with-dark-background{'+''.join(f'--sys-color-{n}:#000000!important;' for n in names)+'}\n'
+        count['devtools']+=1
     return text
 
 def pak(path,count):
@@ -103,7 +119,7 @@ def pak(path,count):
     out+=struct.pack('<HI',ent[n][0],off)+ali+b''.join(blobs)
     open(path,'wb').write(out)
 
-c=dict(literal=0,dynamic=0,web=0)
+c=dict(literal=0,dynamic=0,web=0,devtools=0)
 arsc(d+'/resources.arsc',c); print('arsc',c)
 for x in glob.glob(d+'/res/**/*.xml',recursive=True): binxml(x,c)
 print('+xml',c)
