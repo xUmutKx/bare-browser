@@ -81,3 +81,6 @@ a=s.index('iget-object p0, v0, Lqc1;->K:Lmc1;'); b=s.index(post.strip(),a)+len(p
 assert b-a<300 and s.count('Lqc1;->K:Lmc1;')==1
 s=s[:b]+'\n\n    iget-object p0, v0, Lqc1;->L:Lmc1;\n\n'+post+s[b:]
 open(g,'w').write(s)
+
+# no scroll thumb at all: never attach Bare's own one
+edit(d+'/smali/te1.smali','.method public static h(Lty2;Lorg/chromium/chrome/browser/ActivityTabProvider;I)V\n    .locals 9\n','.method public static h(Lty2;Lorg/chromium/chrome/browser/ActivityTabProvider;I)V\n    .locals 9\n\n    return-void\n')
