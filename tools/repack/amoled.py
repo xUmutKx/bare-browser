@@ -121,6 +121,18 @@ def css(text,count):
                             ('#e26e66','#8a3a36'),('#f6ebc1','#666666')]:
                 text=text.replace("'"+old+"'","'"+new+"'")
             count['games']+=1
+    # the games' stylesheet and page: same palette as the canvas, quiet grey frames
+    if '--bg-sky: #8fd3ff' in text:
+        for old,new in [('--bg-ink: #0d0b1a','--bg-ink: #e0e0e0'),('--bg-sky: #8fd3ff','--bg-sky: #000000'),
+                        ('--bg-grass: #3b9b4a','--bg-grass: #000000'),('--bg-grass-top: #2b7a37','--bg-grass-top: #222222'),
+                        ('--bg-panel: #e9f7ff','--bg-panel: #000000'),('background: #8fd3ff','background: #000000')]:
+            assert old in text,old; text=text.replace(old,new)
+        text=text.replace('3px solid var(--bg-ink)','3px solid #333333'); count['games']+=1
+    if '<meta name="theme-color" content="#8fd3ff">' in text:
+        text=text.replace('<meta name="theme-color" content="#8fd3ff">','<meta name="theme-color" content="#000000">')
+        text=text.replace('<meta name="color-scheme" content="light">','<meta name="color-scheme" content="dark">'); count['games']+=1
+    if text.strip().startswith('html{') and '#8fd3ff' in text:
+        text=text.replace('#8fd3ff','#000000'); count['games']+=1
     return text
 
 def pak(path,count):
