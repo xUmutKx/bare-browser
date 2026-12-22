@@ -94,6 +94,33 @@ def css(text,count):
         names=['surface','base-container','base-container-elevated','cdt-base-container','surface1','surface2','surface3','surface4','surface5']
         text+='\n:root.theme-with-dark-background{'+''.join(f'--sys-color-{n}:#000000!important;' for n in names)+'}\n'
         count['devtools']+=1
+    # DevTools: dark whatever the stored setting says, black from the first frame, and let a
+    # long press on console or source text select it instead of opening the DevTools menu
+    pick='this.#o=t?s:this.setting.get()'
+    if pick in text:
+        text=text.replace(pick,'this.#o=o?s:"dark"')
+        text+=('\ndocument.addEventListener("contextmenu",e=>{if(e.composedPath().some(n=>n.classList&&'
+               '["console-message-wrapper","cm-content"].some(c=>n.classList.contains(c))))e.stopImmediatePropagation()},true);\n')
+        count['devtools']+=1
+    if '<title>DevTools</title>' in text:
+        text,k=re.subn(r'<style>.*?</style>','<style>:root{color-scheme:dark}html,body{background:#000}</style>',text,1,re.S)
+        count['devtools']+=k
+    # built-in games
+    if "const SKY = '#8fd3ff';" in text:
+        for old,new in [("INK = '#0d0b1a'","INK = '#e0e0e0'"),("SKY = '#8fd3ff'","SKY = '#000000'"),
+                        ("GRASS = '#3b9b4a'","GRASS = '#000000'"),("GRASS_TOP = '#2b7a37'","GRASS_TOP = '#333333'"),
+                        ("PANEL = '#e9f7ff'","PANEL = '#000000'"),("{a: INK, b: '#fff'","{a: INK, b: '#777777'")]:
+            assert old in text,old; text=text.replace(old,new)
+        text=text.replace("a: '#3d5af1', b: '#7db8fa'","a: '#ffffff', b: '#bebebe'"); count['games']+=1
+    if 'kit.SKY' in text:
+        text=text.replace("g.fillStyle='#fff';for(const cl of clouds)","g.fillStyle='#222';for(const cl of clouds)")
+        text=text.replace("g.fillStyle='#fff';const cspan","g.fillStyle='#222';const cspan")
+        if "'#b5e5f5'" in text:
+            for old,new in [('#b5e5f5','#000000'),('#f6f0bd','#333333'),('#7ca3b1','#111111'),('#3b9b4a','#000000'),
+                            ('#348c43','#000000'),('#555761','#141414'),('#62636c','#191919'),('#f6eee7','#777777'),
+                            ('#e26e66','#8a3a36'),('#f6ebc1','#666666')]:
+                text=text.replace("'"+old+"'","'"+new+"'")
+            count['games']+=1
     return text
 
 def pak(path,count):
@@ -119,7 +146,7 @@ def pak(path,count):
     out+=struct.pack('<HI',ent[n][0],off)+ali+b''.join(blobs)
     open(path,'wb').write(out)
 
-c=dict(literal=0,dynamic=0,web=0,devtools=0)
+c=dict(literal=0,dynamic=0,web=0,devtools=0,games=0)
 arsc(d+'/resources.arsc',c); print('arsc',c)
 for x in glob.glob(d+'/res/**/*.xml',recursive=True): binxml(x,c)
 print('+xml',c)
