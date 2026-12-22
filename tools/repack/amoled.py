@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# Bare. Turn dark greys into true black in an apktool -r decoded APK.
+import sys,os,re,glob,struct,gzip,brotli
+d,fw=sys.argv[1],sys.argv[2]
+LIMIT=0x3b          # brightest channel still counted as "dark grey"
+def dark(r,g,b): return max(r,g,b)<=LIMIT and max(r,g,b)-min(r,g,b)<=12 and max(r,g,b)>0
+# framework colours that are dark surfaces (dynamic colour on Android 12+)
+FW=set()
+for m in re.finditer(r'type="color" name="(system_[a-z0-9_]+)" id="(0x[0-9a-f]+)"',open(fw).read()):
+    n=m.group(1)
+    if re.fullmatch(r'system_neutral[12]_(800|900)',n) or (n.endswith('_dark') and re.match(r'system_(surface|background)',n)):
+        FW.add(int(m.group(2),16))
+
+def patch_value(b,o,count):
+    size,_,typ,data=struct.unpack_from('<HBBI',b,o)
+    if 0x1c<=typ<=0x1f and data>>24==0xff and dark((data>>16)&255,(data>>8)&255,data&255):
+        struct.pack_into('<I',b,o+4,0xff000000); count['literal']+=1
+    elif typ==0x01 and data in FW:
+        struct.pack_into('<BI',b,o+3,0x1c,0xff000000); count['dynamic']+=1
+
+def arsc(path,count):
+    b=bytearray(open(path,'rb').read())
+    def walk(o,end):
+        while o<end:
+            t,hs,size=struct.unpack_from('<HHI',b,o)
+            if t==0x0002: walk(o+hs,o+size)
+            elif t==0x0200: walk(o+hs,o+size)
+            elif t==0x0201: typechunk(o,hs,size)
+            o+=size
+    def typechunk(o,hs,size):
+        _,flags,_,n,start=struct.unpack_from('<BBHII',b,o+8)
+        offs=[]
+        for i in range(n):
+            if flags&1: offs.append(struct.unpack_from('<H',b,o+hs+4*i+2)[0]*4)
+            elif flags&2:
+                v=struct.unpack_from('<H',b,o+hs+2*i)[0]
+                if v!=0xffff: offs.append(v*4)
+            else:
+                v=struct.unpack_from('<I',b,o+hs+4*i)[0]
+                if v!=0xffffffff: offs.append(v)
+        for off in set(offs):
+            e=o+start+off
+            esize,eflags=struct.unpack_from('<HH',b,e)
+            if eflags&8:      # compact entry: type in the high byte of flags
+                typ=eflags>>8; data=struct.unpack_from('<I',b,e+4)[0]
+                if 0x1c<=typ<=0x1f and data>>24==0xff and dark((data>>16)&255,(data>>8)&255,data&255):
+                    struct.pack_into('<I',b,e+4,0xff000000); count['literal']+=1
+                elif typ==0x01 and data in FW:
+                    struct.pack_into('<H',b,e+2,(eflags&255)|0x1c00); struct.pack_into('<I',b,e+4,0xff000000); count['dynamic']+=1
+            elif eflags&1:    # style / array
+                parent,c=struct.unpack_from('<II',b,e+8)
+                for k in range(c): patch_value(b,e+esize+12*k+4,count)
+            else: patch_value(b,e+esize,count)
+    walk(0,len(b))
+    open(path,'wb').write(b)
+
+def binxml(path,count):
+    b=bytearray(open(path,'rb').read())
+    if b[:4]!=b'\x03\x00\x08\x00': return
+    o=8
+    while o<len(b):
+        t,hs,size=struct.unpack_from('<HHI',b,o)
+        if t==0x0102:
+            ext=o+hs; astart,asize,c=struct.unpack_from('<HHH',b,ext+8)
+            for i in range(c): patch_value(b,ext+astart+i*asize+12,count)
+        o+=size
+    open(path,'wb').write(b)
+
+def css(text,count):
+    def hexsub(m):
+        h=m.group(1)
+        if dark(int(h[0:2],16),int(h[2:4],16),int(h[4:6],16)): count['web']+=1; return '#000000'
+        return m.group(0)
+    text=re.sub(r'#([0-9a-fA-F]{6})(?![0-9a-zA-Z_-])',hexsub,text)
+    def rgbsub(m):
+        if dark(int(m.group(2)),int(m.group(3)),int(m.group(4))): count['web']+=1; return m.group(1)+'0, 0, 0'
+        return m.group(0)
+    text=re.sub(r'(rgba?\(\s*)(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})',rgbsub,text)
+    # --google-grey-900-rgb: 32, 33, 36;
+    text=re.sub(r'(-rgb:\s*)(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})(?=\s*;)',rgbsub,text)
+    return text
+
+def pak(path,count):
+    b=open(path,'rb').read()
+    ver,enc,n,na=struct.unpack_from('<IB3xHH',b,0); assert ver==5,ver
+    ent=[struct.unpack_from('<HI',b,12+6*i) for i in range(n+1)]
+    ali=b[12+6*(n+1):12+6*(n+1)+4*na]
+    blobs=[]
+    for i in range(n):
+        raw=b[ent[i][1]:ent[i+1][1]]
+        kind='gz' if raw[:2]==b'\x1f\x8b' else 'br' if raw[:2]==b'\x1e\x9b' else ''
+        try:
+            data=gzip.decompress(raw) if kind=='gz' else brotli.decompress(raw[8:]) if kind=='br' else raw
+            if b'\0' in data[:4096]: raise ValueError
+            s=data.decode('utf-8'); new=css(s,count)
+            if new!=s:
+                data=new.encode()
+                raw=gzip.compress(data,9,mtime=0) if kind=='gz' else raw[:2]+len(data).to_bytes(6,'little')+brotli.compress(data) if kind=='br' else data
+        except Exception: pass
+        blobs.append(raw)
+    off=12+6*(n+1)+4*na; out=bytearray(b[:12])
+    for (rid,_),raw in zip(ent,blobs): out+=struct.pack('<HI',rid,off); off+=len(raw)
+    out+=struct.pack('<HI',ent[n][0],off)+ali+b''.join(blobs)
+    open(path,'wb').write(out)
+
+c=dict(literal=0,dynamic=0,web=0)
+arsc(d+'/resources.arsc',c); print('arsc',c)
+for x in glob.glob(d+'/res/**/*.xml',recursive=True): binxml(x,c)
+print('+xml',c)
+for x in glob.glob(d+'/assets/*.pak*')+glob.glob(d+'/assets/locales/*.pak'): pak(x,c)
+print('+pak',c)
