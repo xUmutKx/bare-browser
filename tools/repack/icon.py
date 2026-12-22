@@ -45,6 +45,23 @@ for f in glob.glob(full+'/mipmap-*dpi/bare_icon_v5*'):
     for n in byhash[hashlib.md5(open(f,'rb').read()).hexdigest()]:
         open(os.path.join(d,n),'wb').write(buf.getvalue()); done+=1
 
+# leftover Chromium icons (about, shortcuts, older launchers) get the same mark
+def put(src,img):
+    global done
+    buf=io.BytesIO(); img.save(buf,'WEBP' if open(src,'rb').read(4)==b'RIFF' else 'PNG',lossless=True)
+    for n in byhash.get(hashlib.md5(open(src,'rb').read()).hexdigest(),[]):
+        open(os.path.join(d,n),'wb').write(buf.getvalue()); done+=1
+mark=foreground(glob.glob(full+'/mipmap-xxxhdpi/bare_icon_v5_foreground*')[0])
+for f in glob.glob(full+'/mipmap-*dpi/*app_icon*'):
+    name=os.path.basename(f).split('.')[0]; w=Image.open(f).width
+    if name=='layered_app_icon_background': out=Image.new('RGBA',(w,w),(0,0,0,255))
+    elif name=='layered_app_icon_monochrome': continue
+    elif name=='layered_app_icon': out=mark.resize((w,w),Image.LANCZOS)
+    else:
+        k=mark.width//6; out=Image.new('RGBA',(w,w),(0,0,0,255))
+        out.alpha_composite(mark.crop((k,k,mark.width-k,mark.height-k)).resize((w,w),Image.LANCZOS))
+    put(f,out)
+
 # the adaptive icon's background is the colour resource 0x7f07003a (white)
 p=d+'/resources.arsc'; b=bytearray(open(p,'rb').read()); hit=0
 def walk(o,end,pkg=0):

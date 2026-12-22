@@ -24,7 +24,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import axml
 m=d+'/AndroidManifest.xml'
 b=open(m,'rb').read()
-open(m,'wb').write(axml.rename(b,label='Bare Test'))
+open(m,'wb').write(axml.rename(b,label='Bare'))
 for x in glob.glob(d+'/res/**/*.xml',recursive=True):
     b=open(x,'rb').read()
     if b[:2]==b'\x03\x00' and 'org.barebrowser' in ''.join(axml.read_pool(b,8)[0]):
