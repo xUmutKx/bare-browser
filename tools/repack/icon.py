@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# Bare. White logo on true black for the default launcher icon in an apktool -r decoded APK.
+# Bare. White logo on true black: launcher icon and the leaves of the new tab and
+# opening animations, in an apktool -r decoded APK.
 # Usage: icon.py <decoded dir> <fully decoded res dir> <original apk>
 import sys,os,io,glob,hashlib,struct,zipfile
 from PIL import Image
@@ -61,6 +62,27 @@ for f in glob.glob(full+'/mipmap-*dpi/*app_icon*'):
         k=mark.width//6; out=Image.new('RGBA',(w,w),(0,0,0,255))
         out.alpha_composite(mark.crop((k,k,mark.width-k,mark.height-k)).resize((w,w),Image.LANCZOS))
     put(f,out)
+
+# the animated leaves are two blue gradients in binary XML: upper leaf white, lower light grey
+GRADIENTS={0xffffffff:'2b3cea 2d41ef 3250f3 385ef4 3f70f5 4987f6 529bf6 5aacf7 65bbf8 73cdfa',
+           0xffbebebe:'3e6cf3 437af5 4a8af6 5196f7 56a0f6 5ea8f7 65b2f7 6db9f8 75c3f8 7fd0fa'}
+swap={0xff000000|int(c,16):new for new,cs in GRADIENTS.items() for c in cs.split()}
+leaf=0
+for f in glob.glob(d+'/res/**/*.xml',recursive=True):
+    x=bytearray(open(f,'rb').read())
+    if x[:4]!=b'\x03\x00\x08\x00': continue
+    o=8; n=0
+    while o<len(x):
+        t,hs,size=struct.unpack_from('<HHI',x,o)
+        if t==0x0102:
+            ext=o+hs; astart,asize,c=struct.unpack_from('<HHH',x,ext+8)
+            for i in range(c):
+                at=ext+astart+i*asize+12; typ=x[at+3]; val=struct.unpack_from('<I',x,at+4)[0]
+                if 0x1c<=typ<=0x1f and val in swap: struct.pack_into('<I',x,at+4,swap[val]); n+=1
+        o+=size
+    if n: open(f,'wb').write(x); leaf+=n
+assert leaf>=20,leaf
+print('leaf colours',leaf)
 
 # the adaptive icon's background is the colour resource 0x7f07003a (white)
 p=d+'/resources.arsc'; b=bytearray(open(p,'rb').read()); hit=0
