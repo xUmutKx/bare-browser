@@ -1,0 +1,105 @@
+# Bare. One 6-hour slice of the Chromium build. Called by build-apk.yml.
+name: build-stage
+on:
+  workflow_call:
+    inputs:
+      stage: { type: number, required: true }
+      suffix: { type: string, required: true }
+      small: { type: boolean, required: true }
+    outputs:
+      done:
+        value: ${{ jobs.stage.outputs.done }}
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: bare }
+      - name: Disk and swap
+        run: |
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          bare/tools/ci-disk.sh
+      - name: depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git /work/depot_tools
+          echo /work/depot_tools >> "$GITHUB_PATH"
+      - name: Restore previous stage
+        if: inputs.stage > 1
+        uses: actions/download-artifact@v4
+        with: { name: build-state, path: /work }
+      - name: Unpack
+        if: inputs.stage > 1
+        run: |
+          cd /work && tar -I 'zstd -T0' -xf state.tar.zst && rm state.tar.zst
+          gclient --version >/dev/null   # bootstraps depot_tools
+      - name: Fetch, patch, configure
+        if: inputs.stage == 1
+        env:
+          SUFFIX: ${{ inputs.suffix }}
+          SMALL: ${{ inputs.small }}
+        run: |
+          cd /work
+          fetch --nohooks --no-history android
+          cd src
+          git fetch --depth 1 origin tag 159.0.8154.112
+          git checkout FETCH_HEAD
+          gclient sync -D --force --reset --no-history --nohooks
+          gclient runhooks
+          git apply "$GITHUB_WORKSPACE"/bare/patches/*.patch
+          mkdir -p chrome/browser/resources/bare out/Bare
+          cp "$GITHUB_WORKSPACE/bare/third_party/ublock_origin/uBlockOrigin-1.75.0.crx" \
+             chrome/browser/resources/bare/ublock_origin.crx
+          sed -n '/^```gn$/,/^```$/p' "$GITHUB_WORKSPACE/bare/docs/build-from-source.md" \
+            | grep -v -e '^```' -e '^android_override_' -e '^chrome_public_manifest_package' > out/Bare/args.gn
+          grep -q target_os out/Bare/args.gn
+          python3 "$GITHUB_WORKSPACE/bare/tools/version.py" gn arm64 >> out/Bare/args.gn
+          echo "chrome_public_manifest_package = \"org.barebrowser${SUFFIX:+.$SUFFIX}\"" >> out/Bare/args.gn
+          echo "concurrent_links = 1" >> out/Bare/args.gn
+          if [ "$SMALL" = true ]; then
+            # Favour size and memory over speed, and drop .eh_frame (18+4 MB in 2.2.0).
+            printf '%s\n' "is_high_end_android = false" "exclude_unwind_tables = true" \
+              "chrome_pgo_phase = 0" >> out/Bare/args.gn
+          fi
+      - name: System packages
+        run: |
+          cd /work/src && sudo ./build/install-build-deps.sh --android --no-prompt
+      - name: Build (stops itself before the job limit)
+        id: build
+        run: |
+          cd /work/src
+          [ -f out/Bare/build.ninja ] || gn gen out/Bare
+          left=$(( START + 290*60 - $(date +%s) ))
+          rc=0
+          timeout -s INT -k 5m "$left" autoninja -C out/Bare chrome_public_apk || rc=$?
+          case $rc in
+            0)   echo done=true  >> "$GITHUB_OUTPUT" ;;
+            124) echo done=false >> "$GITHUB_OUTPUT" ;;
+            *)   exit $rc ;;
+          esac
+      - name: Pack state for the next stage
+        if: steps.build.outputs.done == 'false'
+        run: |
+          cd /work
+          find src -name .git -prune -exec rm -rf {} +
+          tar --remove-files -I 'zstd -T0 -3' -cf state.tar.zst src
+          ls -lh state.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.done == 'false'
+        with:
+          name: build-state
+          path: /work/state.tar.zst
+          compression-level: 0
+          retention-days: 2
+          overwrite: true
+      - name: Size report
+        if: steps.build.outputs.done == 'true'
+        run: python3 bare/tools/apk-size-report.py /work/src/out/Bare/apks/ChromePublic.apk | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.done == 'true'
+        with:
+          name: bare-arm64-apk
+          path: /work/src/out/Bare/apks/ChromePublic.apk

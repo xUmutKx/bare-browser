@@ -43,6 +43,6 @@ come with a setup backup. That is a property of the backup format, not of the te
 
 ## Building without a PC
 
-`.github/workflows/build-apk.yml` builds the APK on a GitHub runner (manual run, untested). The free
-runner is too small for Chromium; it needs a larger paid runner or a self-hosted Linux machine. See
-the comments at the top of the workflow.
+Actions > build-apk > Run workflow. It runs on free GitHub runners in up to eight stages
+(untested; it may run out of disk or memory). The `small` option trades speed for size and memory.
+The APK is signed with the public debug key, so use it for testing only.
