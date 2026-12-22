@@ -13,6 +13,7 @@ python3 tools/repack/black_menu.py dec
 python3 tools/repack/captions.py dec
 python3 tools/repack/scroll_invisible.py dec
 python3 tools/repack/favicons.py dec                         # black-tile icons in icons/
+python3 tools/repack/progress_white.py dec                   # white loading bar in dark theme
 python3 tools/repack/plain.py dec                             # backup without a passphrase
 python3 tools/repack/amoled.py dec fw/res/values/public.xml   # needs `pip install brotli`
 python3 tools/repack/icon.py dec full/res Bare-2.2.0-armeabi-v7a.apk   # needs pillow, numpy, scipy
