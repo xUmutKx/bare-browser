@@ -1,0 +1,41 @@
+diff --git a/chrome/browser/ui/android/appmenu/internal/java/src/org/chromium/chrome/browser/ui/appmenu/BareMenuSheet.java b/chrome/browser/ui/android/appmenu/internal/java/src/org/chromium/chrome/browser/ui/appmenu/BareMenuSheet.java
+index 4ab9968..d92ab92 100644
+--- a/chrome/browser/ui/android/appmenu/internal/java/src/org/chromium/chrome/browser/ui/appmenu/BareMenuSheet.java
++++ b/chrome/browser/ui/android/appmenu/internal/java/src/org/chromium/chrome/browser/ui/appmenu/BareMenuSheet.java
+@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.ui.appmenu;
+ import android.animation.Animator;
+ import android.animation.AnimatorListenerAdapter;
+ import android.animation.ValueAnimator;
++import android.app.Activity;
+ import android.content.Context;
+ import android.content.res.Configuration;
+ import android.graphics.Bitmap;
+@@ -37,6 +38,7 @@ import androidx.annotation.ColorInt;
+ import androidx.core.graphics.ColorUtils;
+ import androidx.core.graphics.ColorUtils;
+ 
++import org.chromium.base.ContextUtils;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.ui.actions.ActionHaptics;
+@@ -252,8 +254,18 @@ final class BareMenuSheet {
+                 ColorUtils.calculateLuminance(SemanticColorUtils.getDefaultTextColor(context))
+                         < 0.5;
+         // A dark sheet needs light text and a light sheet needs dark text.
+-        if (darkSheet == !darkText) return color;
+-        return SemanticColorUtils.getMenuBgColor(context);
++        if (darkSheet != !darkText) color = SemanticColorUtils.getMenuBgColor(context);
++        // The tab switcher can leave no bar to read, and the fallback misses the AMOLED overlay.
++        // Only that overlay makes the activity's own surface pure black, so follow it.
++        // The menu's context first: a window's root view may not lead back to its activity.
++        Activity activity = ContextUtils.activityFromContext(context);
++        if (activity == null) activity = ContextUtils.activityFromContext(root.getContext());
++        if (activity != null
++                && !darkText
++                && SemanticColorUtils.getDefaultBgColor(activity) == Color.BLACK) {
++            return Color.BLACK;
++        }
++        return color;
+     }
+ 
+     private static @Nullable Integer plainColor(View view, int depth) {
