@@ -2,10 +2,8 @@
 # Bare. White logo on true black: launcher icon and the leaves of the new tab and
 # opening animations, in an apktool -r decoded APK.
 # Usage: icon.py <decoded dir> <fully decoded res dir> <original apk>
-import sys,os,io,glob,hashlib,struct,zipfile
-from PIL import Image
-import numpy as np
-from scipy import ndimage
+import sys,os,io,re,glob,hashlib,struct,zipfile
+from PIL import Image,ImageDraw
 d,full,apk=sys.argv[1:]
 z=zipfile.ZipFile(apk)
 byhash={}
@@ -14,20 +12,35 @@ for n in z.namelist():
 done=0
 # upper leaf white, lower leaf very light grey so the two read apart
 UPPER,LOWER=255,0xbe
-def leaves(size):
-    """Which pixels belong to the lower leaf, from the two separate shapes of the monochrome icon."""
-    a=np.array(Image.open(glob.glob(full+'/mipmap-xxxhdpi/bare_icon_v5_monochrome*')[0]).convert('RGBA').getchannel('A'))
-    lab,n=ndimage.label(a>100)
-    big=sorted(range(1,n+1),key=lambda i:-(lab==i).sum())[:2]
-    assert len(big)==2
-    low=max(big,key=lambda i:ndimage.center_of_mass(lab==i)[0])
-    up=big[0] if big[1]==low else big[1]
-    near=ndimage.distance_transform_edt(lab!=low)<ndimage.distance_transform_edt(lab!=up)
-    return np.array(Image.fromarray(near).resize(size,Image.NEAREST))
+def paths():
+    """The two leaves from leaves.svg (absolute M, C and Z only), as (fill, points)."""
+    svg=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'leaves.svg')).read()
+    out=[]
+    for fill,d in re.findall(r'<path fill="#([0-9a-f]{6})" d="([^"]+)"',svg):
+        n=[float(v) for v in re.findall(r'-?[0-9.]+',d)]
+        pts=[(n[0],n[1])]
+        for i in range(2,len(n),6):
+            p=[pts[-1]]+[(n[i+k],n[i+k+1]) for k in (0,2,4)]
+            for t in (j/48 for j in range(1,49)):
+                w=((1-t)**3,3*t*(1-t)**2,3*t*t*(1-t),t**3)
+                pts.append(tuple(sum(w[k]*p[k][c] for k in range(4)) for c in (0,1)))
+        out.append((int(fill[:2],16),pts))
+    assert len(out)==2
+    return out
 
+def render(w):
+    """The leaves as a smooth w x w image on transparency, drawn 4x larger and scaled down."""
+    big=Image.new('L',(w*4,w*4),0); grey=Image.new('L',(w*4,w*4),UPPER)
+    for fill,pts in paths():
+        q=[(x*w*4/432,y*w*4/432) for x,y in pts]
+        ImageDraw.Draw(big).polygon(q,fill=255)
+        ImageDraw.Draw(grey).polygon(q,fill=fill,outline=fill,width=8)
+    g=grey.resize((w,w),Image.LANCZOS)
+    return Image.merge('RGBA',[g,g,g,big.resize((w,w),Image.LANCZOS)])
+
+# twice the density's size, so launchers that enlarge the icon stay sharp
 def foreground(f):
-    im=Image.open(f).convert('RGBA'); g=np.where(leaves(im.size),LOWER,UPPER).astype('uint8')
-    return Image.merge('RGBA',[Image.fromarray(g)]*3+[im.getchannel('A')])
+    return render(Image.open(f).width*2)
 
 for f in glob.glob(full+'/mipmap-*dpi/bare_icon_v5*'):
     name=os.path.basename(f).split('.')[0]
