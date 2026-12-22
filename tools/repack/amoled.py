@@ -105,34 +105,39 @@ def css(text,count):
     if '<title>DevTools</title>' in text:
         text,k=re.subn(r'<style>.*?</style>','<style>:root{color-scheme:dark}html,body{background:#000}</style>',text,1,re.S)
         count['devtools']+=k
-    # built-in games
+    # built-in games: black only while the dark theme is on, the original look in light
+    DARK="matchMedia('(prefers-color-scheme: dark)').matches"
     if "const SKY = '#8fd3ff';" in text:
-        for old,new in [("INK = '#0d0b1a'","INK = '#e0e0e0'"),("SKY = '#8fd3ff'","SKY = '#000000'"),
-                        ("GRASS = '#3b9b4a'","GRASS = '#000000'"),("GRASS_TOP = '#2b7a37'","GRASS_TOP = '#333333'"),
-                        ("PANEL = '#e9f7ff'","PANEL = '#000000'"),("{a: INK, b: '#fff'","{a: INK, b: '#777777'")]:
-            assert old in text,old; text=text.replace(old,new)
-        text=text.replace("a: '#3d5af1', b: '#7db8fa'","a: '#ffffff', b: '#bebebe'"); count['games']+=1
+        for name,light,dk in [('INK','#0d0b1a','#e0e0e0'),('SKY','#8fd3ff','#000000'),('GRASS','#3b9b4a','#000000'),
+                              ('GRASS_TOP','#2b7a37','#222222'),('PANEL','#e9f7ff','#000000')]:
+            old=f"const {name} = '{light}';"; assert old in text,old
+            text=text.replace(old,f"const {name} = {DARK} ? '{dk}' : '{light}';")
+        for old,new in [("{a: INK, b: '#fff'",f"{{a: INK, b: {DARK} ? '#777777' : '#fff'"),
+                        ("a: '#3d5af1', b: '#7db8fa'",f"a: {DARK} ? '#ffffff' : '#3d5af1', b: {DARK} ? '#bebebe' : '#7db8fa'")]:
+            text=text.replace(old,new)
+        count['games']+=1
     if 'kit.SKY' in text:
-        text=text.replace("g.fillStyle='#fff';for(const cl of clouds)","g.fillStyle='#222';for(const cl of clouds)")
-        text=text.replace("g.fillStyle='#fff';const cspan","g.fillStyle='#222';const cspan")
+        for tail in ('for(const cl of clouds)','const cspan'):
+            text=text.replace("g.fillStyle='#fff';"+tail,f"g.fillStyle={DARK}?'#222222':'#fff';"+tail)
         if "'#b5e5f5'" in text:
-            for old,new in [('#b5e5f5','#000000'),('#f6f0bd','#333333'),('#7ca3b1','#111111'),('#3b9b4a','#000000'),
-                            ('#348c43','#000000'),('#555761','#141414'),('#62636c','#191919'),('#f6eee7','#777777'),
-                            ('#e26e66','#8a3a36'),('#f6ebc1','#666666')]:
-                text=text.replace("'"+old+"'","'"+new+"'")
+            for old,dk in [('#b5e5f5','#000000'),('#f6f0bd','#333333'),('#7ca3b1','#111111'),('#3b9b4a','#000000'),
+                           ('#348c43','#000000'),('#555761','#141414'),('#62636c','#191919'),('#f6eee7','#777777'),
+                           ('#e26e66','#8a3a36'),('#f6ebc1','#666666')]:
+                text=text.replace("'"+old+"'",f"({DARK}?'{dk}':'{old}')")
             count['games']+=1
-    # the games' stylesheet and page: same palette as the canvas, quiet grey frames
     if '--bg-sky: #8fd3ff' in text:
-        for old,new in [('--bg-ink: #0d0b1a','--bg-ink: #e0e0e0'),('--bg-sky: #8fd3ff','--bg-sky: #000000'),
-                        ('--bg-grass: #3b9b4a','--bg-grass: #000000'),('--bg-grass-top: #2b7a37','--bg-grass-top: #222222'),
-                        ('--bg-panel: #e9f7ff','--bg-panel: #000000'),('background: #8fd3ff','background: #000000')]:
-            assert old in text,old; text=text.replace(old,new)
-        text=text.replace('3px solid var(--bg-ink)','3px solid #333333'); count['games']+=1
-    if '<meta name="theme-color" content="#8fd3ff">' in text:
-        text=text.replace('<meta name="theme-color" content="#8fd3ff">','<meta name="theme-color" content="#000000">')
-        text=text.replace('<meta name="color-scheme" content="light">','<meta name="color-scheme" content="dark">'); count['games']+=1
+        text+=('\n@media (prefers-color-scheme: dark){.bare-games,.bare-games-full{--bg-ink:#e0e0e0;--bg-sky:#000;'
+               '--bg-grass:#000;--bg-grass-top:#222;--bg-panel:#000}.bare-games,.bare-games-card,.bg-panel,'
+               '.bare-games-full .bg-icon-btn{border-color:#333!important}.bare-games-full::backdrop{background:#000}}\n')
+        count['games']+=1
     if text.strip().startswith('html{') and '#8fd3ff' in text:
-        text=text.replace('#8fd3ff','#000000'); count['games']+=1
+        text+='\n@media (prefers-color-scheme: dark){html{background:#000}}\n'; count['games']+=1
+    meta='<meta name="theme-color" content="#8fd3ff">'
+    if meta in text:
+        text=text.replace('<meta name="color-scheme" content="light">','<meta name="color-scheme" content="light dark">')
+        text=text.replace(meta,'<meta name="theme-color" content="#8fd3ff" media="(prefers-color-scheme: light)">'
+                               '<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">')
+        count['games']+=1
     return text
 
 def pak(path,count):
