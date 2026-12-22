@@ -67,7 +67,7 @@ and keep only what moves the number.
 |---|---|---|
 | Fewer locales | Each locale adds paks and string resources. Bare ships many translations (patches 0000533, 0000561). | Users on a dropped language fall back to English. |
 | `symbol_level = 0` and stripped symbols | Already set in the release args. Verify the shipped `.so` is stripped. | None. |
-| `enable_pdf = false`, `enable_paint_preview = false` | Removes viewer and paint-preview code if Bare does not expose them. | A build assert may hold one on, as with the flags in `build-constraints.md`. Try one at a time. |
+| `is_high_end_android = false`, `exclude_unwind_tables = true` | arm64 favours speed over size by default, and 2.2.0 ships about 22 MB of unwind tables. | Slower; native stack traces are unreadable. `enable_pdf` is already off on Android. |
 | `use_thin_lto` and `chrome_pgo_phase` | Smaller and faster code. Official builds enable thin LTO already. PGO needs a profile this checkout does not sync. | PGO needs the profile; check `build-from-source.md`. |
 | Drop the second V8 snapshot or unused ICU data | Only the target ABI's snapshot is needed. | Check the report: if only one is present there is nothing to gain. |
 | Ship uBlock Origin as a download instead of bundled | The CRX is 4 MB (`third_party/ublock_origin`). | Offline first run loses the ad blocker. Small win; low priority. |
