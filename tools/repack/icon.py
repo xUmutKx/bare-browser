@@ -84,6 +84,18 @@ for f in glob.glob(d+'/res/**/*.xml',recursive=True):
 assert leaf>=20,leaf
 print('leaf colours',leaf)
 
+# the logo on the new tab and welcome screens is drawn by code from these colour arrays
+p=d+'/smali/py0.smali'; t=open(p).read()
+def flat(t,label,colour):
+    a=t.index('    :'+label+'\n    .array-data 4\n'); b=t.index('    .end array-data',a)
+    return t[:a]+'    :%s\n    .array-data 4\n'%label+'        %s\n'%colour*10+t[b:]
+WHITE,GREY='-0x1','-0x414142'
+t=flat(t,'array_1',WHITE); t=flat(t,'array_2',GREY)
+for reg,old,new in (('I',('-0x59371a','-0x9a8451'),WHITE),('J',('-0x998147','-0x4e2b14'),GREY)):
+    for v,o in zip(('v0','v1'),old):
+        x=f'const {v}, {o}\n'; assert t.count(x)==1,x; t=t.replace(x,f'const {v}, {new}\n')
+open(p,'w').write(t)
+
 # the adaptive icon's background is the colour resource 0x7f07003a (white)
 p=d+'/resources.arsc'; b=bytearray(open(p,'rb').read()); hit=0
 def walk(o,end,pkg=0):

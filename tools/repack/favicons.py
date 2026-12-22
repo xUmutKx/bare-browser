@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # Bare. Common sites show a black-tile, white-glyph icon in place of their own favicon.
-# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. The icons come from an icon pack you supply
-# (a zip of <name>.png files); none are kept in this repository.
-# Usage: favicons.py <decoded dir> <icon pack.zip>
-import sys,os,io,zipfile
-from PIL import Image
-d,pack=sys.argv[1:]
+# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. Icons are the ones in icons/ next to this script.
+# Usage: favicons.py <decoded dir>
+import sys,os,shutil
+d=sys.argv[1]
+ICONS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'icons')
 # site: icon names to try in the pack
 want='''duckduckgo.com:duckduckgo
 google.com:google
@@ -94,15 +93,12 @@ news.ycombinator.com:hacker_news,hackernews,ycombinator
 f-droid.org:f_droid,fdroid
 apkmirror.com:apkmirror
 eksisozluk.com:eksi_sozluk,eksisozluk'''
-z=zipfile.ZipFile(pack)
-have={os.path.basename(n)[:-4]:n for n in z.namelist() if n.endswith('.png')}
 os.makedirs(d+'/assets/bare_fav',exist_ok=True); sites=0
 for line in want.split('\n'):
     site,names=line.split(':')
-    n=next((x for x in names.split(',') if x in have),None)
+    n=next((x for x in names.split(',') if os.path.exists(f'{ICONS}/{x}.png')),None)
     if not n: continue
-    Image.open(io.BytesIO(z.read(have[n]))).convert('RGBA').resize((96,96),Image.LANCZOS).save(f'{d}/assets/bare_fav/{site}.png',optimize=True)
-    sites+=1
+    shutil.copy(f'{ICONS}/{n}.png',f'{d}/assets/bare_fav/{site}.png'); sites+=1
 
 def insert(path,method,code):
     s=open(path).read(); a=s.index(method); b=s.index('\n',s.index('.locals',a))+1
@@ -117,9 +113,34 @@ insert(old,'.method public static onFaviconAvailable(',
 # icons looked up by address (new tab, suggestions, history, bookmarks)
 insert(d+'/smali_classes2/pk8.smali','.method public final b(Lorg/chromium/url/GURL;II'+CB+')Z',
  f'\n    invoke-static {{p1, p4}}, Lbare/Fav;->wrap(Lorg/chromium/url/GURL;{CB}){CB}\n\n    move-result-object p4\n')
+# search engine list and address bar: the icons bundled for them are picked by host here
+se=d+'/smali/w51.smali'
+s=open(se).read(); x='    :cond_1\n    const/4 v1, 0x0\n'; assert s.count(x)==1
+s=s.replace(x,'''    :cond_1
+    if-eqz p1, :bare_none
+
+    const-string v1, "https://"
+
+    invoke-virtual {v1, p1}, Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {v1}, Lbare/Fav;->find(Ljava/lang/String;)Landroid/graphics/Bitmap;
+
+    move-result-object v1
+
+    if-eqz v1, :bare_none
+
+    return-object v1
+
+    :bare_none
+    const/4 v1, 0x0
+'''); open(se,'w').write(s)
+
 # classes.dex is at the method-reference limit: the patched class moves to the new dex
 os.makedirs(d+'/smali_classes3/bare',exist_ok=True)
 os.rename(old,d+'/smali_classes3/TabFavicon.smali')
+os.rename(se,d+'/smali_classes3/w51.smali')
 
 open(d+'/smali_classes3/bare/Fav.smali','w').write(f""".class public final Lbare/Fav;
 .super Ljava/lang/Object;
