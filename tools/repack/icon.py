@@ -76,6 +76,22 @@ for f in glob.glob(full+'/mipmap-*dpi/*app_icon*'):
         out.alpha_composite(mark.crop((k,k,mark.width-k,mark.height-k)).resize((w,w),Image.LANCZOS))
     put(f,out)
 
+# the favicon of Bare's own pages: 16dp bitmaps of the blue logo, now bare-favicon.svg at three
+# times the pixels so it stays sharp where it is shown larger
+for name,px,mono in (('HwT',16,0),('ain',24,0),('HUi',32,0),('fS-',48,0),('WoU',16,1),('_-r',24,1),('08r',32,1),('GE0',48,1)):
+    old=Image.open(io.BytesIO(z.read('res/'+name))); assert old.size==(px,px),(name,old.size)
+    w=px*3; big=w*4
+    r=render(round(big*432/260)); k=r.width/432
+    mark=r.crop((round(85*k),round(86*k),round(85*k)+big,round(86*k)+big))
+    if mono:
+        out=Image.new('RGBA',(big,big),(255,255,255,0)); out.putalpha(mark.getchannel('A'))
+    else:
+        out=Image.new('RGBA',(big,big),(0,0,0,0))
+        ImageDraw.Draw(out).rounded_rectangle((0,0,big-1,big-1),radius=big*58//260,fill=(0,0,0,255))
+        out.alpha_composite(mark)
+    out.resize((w,w),Image.LANCZOS).save(os.path.join(d,'res',name),
+        'WEBP' if z.read('res/'+name)[:4]==b'RIFF' else 'PNG',lossless=True); done+=1
+
 # the animated leaves are two blue gradients in binary XML: upper leaf white, lower light grey
 GRADIENTS={0xffffffff:'2b3cea 2d41ef 3250f3 385ef4 3f70f5 4987f6 529bf6 5aacf7 65bbf8 73cdfa',
            0xffbebebe:'3e6cf3 437af5 4a8af6 5196f7 56a0f6 5ea8f7 65b2f7 6db9f8 75c3f8 7fd0fa'}

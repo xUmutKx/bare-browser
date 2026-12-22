@@ -12,7 +12,7 @@ python3 tools/repack/welcome_speed.py dec
 python3 tools/repack/black_menu.py dec
 python3 tools/repack/captions.py dec
 python3 tools/repack/scroll_invisible.py dec
-python3 tools/repack/favicons.py dec                         # black-tile icons in icons/
+python3 tools/repack/favicons.py dec                         # black-tile icons: icons/*.svg, shipped as their 192px renderings
 python3 tools/repack/progress_white.py dec                   # white loading bar in dark theme
 python3 tools/repack/strip_icons.py dec                      # tab group strip: no white disc
 python3 tools/repack/menu_edit.py dec                        # long press a menu entry to edit the menu in place
