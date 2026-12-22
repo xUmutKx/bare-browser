@@ -77,7 +77,6 @@ jobs:
             echo "clang_use_default_sample_profile = false" >> out/Bare/args.gn
           fi
           echo "chrome_public_manifest_package = \"org.barebrowser${SUFFIX:+.$SUFFIX}\"" >> out/Bare/args.gn
-          echo "concurrent_links = 1" >> out/Bare/args.gn
           if [ "$SMALL" = true ] && [ "$ABI" = arm64 ]; then
             # Favour size and memory over speed, and drop .eh_frame (18+4 MB in 2.2.0).
             printf '%s\n' "is_high_end_android = false" "exclude_unwind_tables = true" \
