@@ -2,7 +2,9 @@
 # Bare. White logo on true black: launcher icon and the leaves of the new tab and
 # opening animations, in an apktool -r decoded APK.
 # Usage: icon.py <decoded dir> <fully decoded res dir> <original apk>
-import sys,os,io,re,glob,hashlib,struct,zipfile
+import sys,os,io,re,glob,hashlib,struct,zipfile,functools
+import numpy as np
+from scipy.ndimage import distance_transform_edt as edt
 from PIL import Image,ImageDraw
 d,full,apk=sys.argv[1:]
 z=zipfile.ZipFile(apk)
@@ -38,9 +40,29 @@ def render(w):
     g=grey.resize((w,w),Image.LANCZOS)
     return Image.merge('RGBA',[g,g,g,big.resize((w,w),Image.LANCZOS)])
 
+# The launcher icon is the line version of the leaves, like the rest of a line icon pack: the lower
+# leaf whole, the upper one stopping short of it. Sizes are fractions of the visible tile.
+STROKE,GAP,SPAN=0.056,0.040,0.64
+@functools.lru_cache(maxsize=None)
+def lines(w):
+    """White outlines on transparency, w x w, the visible tile being the middle two thirds."""
+    n=w*4; tile=n*2/3
+    shapes=[np.array(pts) for _,pts in paths()]
+    every=np.vstack(shapes); lo,hi=every.min(0),every.max(0)
+    k=SPAN*tile/max(hi-lo); off=n/2-(lo+hi)/2*k
+    def mask(pts):
+        im=Image.new('1',(n,n),0); ImageDraw.Draw(im).polygon([tuple(q) for q in pts*k+off],fill=1)
+        return np.array(im)
+    upper,lower=(mask(p) for p in shapes)
+    upper&=edt(~lower)>(STROKE+GAP)*tile
+    ring=lambda m: np.where(m,edt(m),edt(~m))<=STROKE*tile/2
+    alpha=Image.fromarray(((ring(upper)|ring(lower))*255).astype('uint8')).resize((w,w),Image.LANCZOS)
+    out=Image.new('RGBA',(w,w),(255,255,255,0)); out.putalpha(alpha)
+    return out
+
 # twice the density's size, so launchers that enlarge the icon stay sharp
 def foreground(f):
-    return render(Image.open(f).width*2)
+    return lines(Image.open(f).width*2).copy()
 
 for f in glob.glob(full+'/mipmap-*dpi/bare_icon_v5*'):
     name=os.path.basename(f).split('.')[0]

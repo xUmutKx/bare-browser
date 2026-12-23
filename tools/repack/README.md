@@ -14,6 +14,9 @@ python3 tools/repack/captions.py dec
 python3 tools/repack/scroll_invisible.py dec
 python3 tools/repack/favicons.py dec                         # black-tile icons: icons/*.svg, shipped as their 192px renderings
 python3 tools/repack/progress_white.py dec                   # white loading bar in dark theme
+python3 tools/repack/clean_links.py dec r8.jar out            # copied and shared links lose trackers
+# after `apktool b`, before zipalign: zip -j unsigned.apk out/classes4.dex
+# (r8.jar: com.android.tools:r8 from https://dl.google.com/dl/android/maven2/)
 python3 tools/repack/strip_icons.py dec                      # tab group strip: no white disc
 python3 tools/repack/menu_edit.py dec                        # long press a menu entry to edit the menu in place
 python3 tools/repack/plain.py dec                             # backup without a passphrase
