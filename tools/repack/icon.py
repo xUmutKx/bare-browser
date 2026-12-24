@@ -2,8 +2,9 @@
 # Bare. White logo on true black: launcher icon and the leaves of the new tab and
 # opening animations, in an apktool -r decoded APK.
 # Usage: icon.py <decoded dir> <fully decoded res dir> <original apk>
-import sys,os,io,re,glob,hashlib,struct,zipfile,functools
+import sys,os,io,re,glob,hashlib,struct,zipfile,functools,json
 import numpy as np
+import axml
 from scipy.ndimage import distance_transform_edt as edt
 from PIL import Image,ImageDraw
 d,full,apk=sys.argv[1:]
@@ -14,6 +15,7 @@ for n in z.namelist():
 done=0
 # upper leaf white, lower leaf very light grey so the two read apart
 UPPER,LOWER=255,0xbe
+LINES=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'lines.json')))
 def paths():
     """The two leaves from leaves.svg (absolute M, C and Z only), as (fill, points)."""
     svg=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'leaves.svg')).read()
@@ -66,10 +68,8 @@ def foreground(f):
 
 for f in glob.glob(full+'/mipmap-*dpi/bare_icon_v5*'):
     name=os.path.basename(f).split('.')[0]
-    if f.endswith('.xml') or name.endswith('_monochrome'): continue
-    if name.endswith('_foreground'):
-        out=foreground(f)
-    else:
+    if f.endswith('.xml') or name.endswith(('_monochrome','_foreground')): continue
+    if True:
         # legacy square/round icon: the same leaves (adaptive centre two thirds) on a black plate
         plate=Image.open(f).convert('RGBA'); w=plate.width
         fg=foreground(f.replace('_round','').replace('bare_icon_v5','bare_icon_v5_foreground'))
@@ -141,8 +141,11 @@ def flat(t,label,colour):
     a=t.index('    :'+label+'\n    .array-data 4\n'); b=t.index('    .end array-data',a)
     return t[:a]+'    :%s\n    .array-data 4\n'%label+'        %s\n'%colour*10+t[b:]
 WHITE,GREY='-0x1','-0x414142'
-t=flat(t,'array_1',WHITE); t=flat(t,'array_2',GREY)
-for reg,old,new in (('I',('-0x59371a','-0x9a8451'),WHITE),('J',('-0x998147','-0x4e2b14'),GREY)):
+t=flat(t,'array_1',WHITE); t=flat(t,'array_2',WHITE)
+old=re.findall(r'const-string v0, "(M [^"]+)"',t); assert len(old)==2
+for a,b in zip(old,(LINES['upper'],LINES['lower'])):
+    t=t.replace('"%s"'%a,'"%s"'%b)
+for reg,old,new in (('I',('-0x59371a','-0x9a8451'),WHITE),('J',('-0x998147','-0x4e2b14'),WHITE)):
     for v,o in zip(('v0','v1'),old):
         x=f'const {v}, {o}\n'; assert t.count(x)==1,x; t=t.replace(x,f'const {v}, {new}\n')
 open(p,'w').write(t)
@@ -172,3 +175,98 @@ def walk(o,end,pkg=0):
 walk(0,len(b)); open(p,'wb').write(b)
 assert done and hit,(done,hit)
 print('icon files',done,'background',hit)
+
+# --- a binary XML writer, just enough for a one-path vector drawable ---
+def vector_xml(dp,viewport,path):
+    attrs=['height','width','viewportWidth','viewportHeight','fillColor','pathData']
+    ids=[0x01010155,0x01010159,0x01010402,0x01010403,0x01010404,0x01010405]
+    strs=attrs+['android','http://schemas.android.com/apk/res/android','vector','path',path]
+    pool=axml.write_pool(strs,0)
+    def chunk(t,body): return struct.pack('<HHI',t,16,16+len(body))+struct.pack('<II',1,0xffffffff)+body
+    def start(name,a):
+        body=struct.pack('<IIHHHHHH',0xffffffff,strs.index(name),20,20,len(a),0,0,0)
+        for n,raw,typ,val in a: body+=struct.pack('<IIIHBBI',7,n,raw,8,0,typ,val)      # 7: the android namespace
+        return chunk(0x0102,body)
+    def end(name): return chunk(0x0103,struct.pack('<II',0xffffffff,strs.index(name)))
+    f=lambda v: struct.unpack('<I',struct.pack('<f',v))[0]
+    size=(dp<<8)|1; p=strs.index(path)
+    body=(pool+struct.pack('<HHI',0x0180,8,8+4*len(ids))+struct.pack('<%dI'%len(ids),*ids)
+          +chunk(0x0100,struct.pack('<II',6,7))
+          +start('vector',[(0,0xffffffff,5,size),(1,0xffffffff,5,size),(2,0xffffffff,4,f(viewport)),(3,0xffffffff,4,f(viewport))])
+          +start('path',[(4,0xffffffff,0x1c,0xffffffff),(5,p,3,p)])
+          +end('path')+end('vector')+chunk(0x0101,struct.pack('<II',6,7)))
+    return struct.pack('<HHI',0x0003,8,8+len(body))+body
+
+def repoint(arsc,old,new):
+    """Point the resource table's file paths in `old` at `new`, appending it to the string pool."""
+    b=bytearray(arsc); o=12
+    t,hs,size,n,nstyles,flags,sstart,ystart=struct.unpack_from('<HHIIIIII',b,o); assert t==1
+    u8=bool(flags&0x100)
+    def text(i):
+        p=o+sstart+struct.unpack_from('<I',b,o+hs+4*i)[0]
+        if u8:
+            p+=2 if b[p]&0x80 else 1
+            l=b[p]
+            if l&0x80: l=((l&0x7f)<<8)|b[p+1]; p+=1
+            return bytes(b[p+1:p+1+l]).decode('utf-8','replace')
+        l=struct.unpack_from('<H',b,p)[0]; return bytes(b[p+2:p+2+2*l]).decode('utf-16le','replace')
+    hit=[i for i in range(n) if text(i) in old]; assert len(hit)==len(old),(len(hit),len(old))
+    e=new.encode(); assert len(e)<128
+    item=bytes([len(e),len(e)])+e+b'\0' if u8 else struct.pack('<H',len(e))+new.encode('utf-16le')+b'\0\0'
+    item+=b'\0'*(-len(item)%4)
+    end=ystart if nstyles else size          # end of the string data, within the chunk
+    for i in hit: struct.pack_into('<I',b,o+hs+4*i,end-sstart)
+    b[o+end:o+end]=item
+    struct.pack_into('<I',b,o+4,size+len(item))
+    if nstyles: struct.pack_into('<I',b,o+24,ystart+len(item))
+    struct.pack_into('<I',b,4,len(b))
+    return bytes(b)
+
+# launcher, splash and themed icon: one vector, sharp at any size
+old=set()
+for f in glob.glob(full+'/mipmap-*dpi/bare_icon_v5_*'):
+    if not os.path.basename(f).startswith(('bare_icon_v5_foreground','bare_icon_v5_monochrome')): continue
+    names=byhash[hashlib.md5(open(f,'rb').read()).hexdigest()]; old.update(names)
+open(os.path.join(d,'res','bare_fg.xml'),'wb').write(vector_xml(108,432.0,LINES['icon']))
+p=d+'/resources.arsc'; a=open(p,'rb').read()
+open(p,'wb').write(repoint(a,old,'res/bare_fg.xml'))
+
+# what was still Chromium blue: its logo becomes the leaves, flat blue symbols become white
+def save(name,img):
+    img.save(os.path.join(d,name),'WEBP' if z.read(name)[:4]==b'RIFF' else 'PNG',lossless=True)
+swirls=('res/juT','res/9cP','res/0wS','res/AO8')
+for name in swirls:
+    w=Image.open(io.BytesIO(z.read(name))).width
+    mark=render(w*6); k=mark.width//6
+    save(name,mark.crop((k,k,mark.width-k,mark.height-k)).resize((w,w),Image.LANCZOS))
+white=0
+for name in z.namelist():
+    if not name.startswith('res/') or name in swirls or name.endswith('.9.png') or z.read(name)[:4] not in (b'\x89PNG',b'RIFF'): continue
+    im=Image.open(io.BytesIO(z.read(name))).convert('RGBA')
+    if not 16<=im.width<=600 or abs(im.width-im.height)>2: continue
+    a=np.array(im); px=a[a[...,3]>128][:,:3].astype(int)
+    if len(px)<im.width*im.height//12: continue
+    blue=((px[:,2]>190)&(px[:,0]<130)&(px[:,2]-px[:,0]>100)).mean()
+    if blue<0.9: continue
+    a[...,:3]=255; save(name,Image.fromarray(a)); white+=1
+print('whitened blue symbols',white)
+
+# download message: its arrow and check mark in the text colour instead of the accent colour. The
+# two drawables are the only files that use the colour 0x7f07027d.
+done_xml=0
+for name in z.namelist():
+    if not name.startswith('res/') or z.read(name)[:4]!=b'\x03\x00\x08\x00': continue
+    x=bytearray(z.read(name))
+    if struct.pack('<HBBI',8,0,1,0x7f07027d) not in x: continue
+    o=8
+    while o<len(x):
+        t,hs,size=struct.unpack_from('<HHI',x,o)
+        if t==0x0102:
+            ext=o+hs; astart,asize,c=struct.unpack_from('<HHH',x,ext+8)
+            for i in range(c):
+                at=ext+astart+i*asize+12; typ=x[at+3]; val=struct.unpack_from('<I',x,at+4)[0]
+                if typ==1 and val==0x7f07027d: x[at+3]=0x1c; struct.pack_into('<I',x,at+4,0x33808080)
+                elif typ==2 and val==0x7f050178: struct.pack_into('<I',x,at+4,0x01010036)
+        o+=size
+    open(os.path.join(d,name),'wb').write(x); done_xml+=1
+assert done_xml==2,done_xml
