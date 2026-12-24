@@ -46,7 +46,7 @@ def render(w):
 # leaf whole, the upper one stopping short of it. Sizes are fractions of the visible tile.
 STROKE,GAP,SPAN=0.056,0.040,0.64
 @functools.lru_cache(maxsize=None)
-def lines(w):
+def lines(w,stroke=STROKE,gap=GAP):
     """White outlines on transparency, w x w, the visible tile being the middle two thirds."""
     n=w*4; tile=n*2/3
     shapes=[np.array(pts) for _,pts in paths()]
@@ -56,11 +56,18 @@ def lines(w):
         im=Image.new('1',(n,n),0); ImageDraw.Draw(im).polygon([tuple(q) for q in pts*k+off],fill=1)
         return np.array(im)
     upper,lower=(mask(p) for p in shapes)
-    upper&=edt(~lower)>(STROKE+GAP)*tile
-    ring=lambda m: np.where(m,edt(m),edt(~m))<=STROKE*tile/2
+    upper&=edt(~lower)>(stroke+gap)*tile
+    ring=lambda m: np.where(m,edt(m),edt(~m))<=stroke*tile/2
     alpha=Image.fromarray(((ring(upper)|ring(lower))*255).astype('uint8')).resize((w,w),Image.LANCZOS)
     out=Image.new('RGBA',(w,w),(255,255,255,0)); out.putalpha(alpha)
     return out
+
+def mark(w):
+    """The line mark filling a w x w tile; small ones get a heavier line so it does not fade."""
+    heavy=max(1.0,(64/w)**0.5)
+    big=lines(w*3//2 if w>64 else w*6,STROKE*heavy,GAP*heavy)
+    k=big.width//6
+    return big.crop((k,k,big.width-k,big.height-k)).resize((w,w),Image.LANCZOS)
 
 # twice the density's size, so launchers that enlarge the icon stay sharp
 def foreground(f):
@@ -69,13 +76,13 @@ def foreground(f):
 for f in glob.glob(full+'/mipmap-*dpi/bare_icon_v5*'):
     name=os.path.basename(f).split('.')[0]
     if f.endswith('.xml') or name.endswith(('_monochrome','_foreground')): continue
-    if True:
-        # legacy square/round icon: the same leaves (adaptive centre two thirds) on a black plate
-        plate=Image.open(f).convert('RGBA'); w=plate.width
-        fg=foreground(f.replace('_round','').replace('bare_icon_v5','bare_icon_v5_foreground'))
-        k=fg.width//6; fg=fg.crop((k,k,fg.width-k,fg.height-k)).resize((w,w),Image.LANCZOS)
-        black=Image.new('RGBA',(w,w),(0,0,0,255)); black.alpha_composite(fg)
-        out=black; out.putalpha(plate.getchannel('A'))
+    # legacy icon, which file managers and installers show: true black right to the edge of a
+    # smooth squircle (plate.png) or circle, 768px at every density so enlarging it stays sharp
+    old=Image.open(f); w=768
+    if name.endswith('_round'):
+        shape=Image.new('L',(w*4,w*4),0); ImageDraw.Draw(shape).ellipse((0,0,w*4-1,w*4-1),fill=255)
+    else: shape=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'plate.png'))
+    out=Image.new('RGBA',(w,w),(0,0,0,255)); out.alpha_composite(mark(w)); out.putalpha(shape.resize((w,w),Image.LANCZOS))
     buf=io.BytesIO()
     out.save(buf,'WEBP' if open(f,'rb').read(4)==b'RIFF' else 'PNG',lossless=True)
     for n in byhash[hashlib.md5(open(f,'rb').read()).hexdigest()]:
@@ -87,15 +94,15 @@ def put(src,img):
     buf=io.BytesIO(); img.save(buf,'WEBP' if open(src,'rb').read(4)==b'RIFF' else 'PNG',lossless=True)
     for n in byhash.get(hashlib.md5(open(src,'rb').read()).hexdigest(),[]):
         open(os.path.join(d,n),'wb').write(buf.getvalue()); done+=1
-mark=foreground(glob.glob(full+'/mipmap-xxxhdpi/bare_icon_v5_foreground*')[0])
+plate_art=foreground(glob.glob(full+'/mipmap-xxxhdpi/bare_icon_v5_foreground*')[0])
 for f in glob.glob(full+'/mipmap-*dpi/*app_icon*'):
     name=os.path.basename(f).split('.')[0]; w=Image.open(f).width
     if name=='layered_app_icon_background': out=Image.new('RGBA',(w,w),(0,0,0,255))
     elif name=='layered_app_icon_monochrome': continue
-    elif name=='layered_app_icon': out=mark.resize((w,w),Image.LANCZOS)
+    elif name=='layered_app_icon': out=plate_art.resize((w,w),Image.LANCZOS)
     else:
-        k=mark.width//6; out=Image.new('RGBA',(w,w),(0,0,0,255))
-        out.alpha_composite(mark.crop((k,k,mark.width-k,mark.height-k)).resize((w,w),Image.LANCZOS))
+        k=plate_art.width//6; out=Image.new('RGBA',(w,w),(0,0,0,255))
+        out.alpha_composite(plate_art.crop((k,k,plate_art.width-k,plate_art.height-k)).resize((w,w),Image.LANCZOS))
     put(f,out)
 
 # the favicon of Bare's own pages: 16dp bitmaps of the blue logo, now bare-favicon.svg at three
@@ -103,14 +110,12 @@ for f in glob.glob(full+'/mipmap-*dpi/*app_icon*'):
 for name,px,mono in (('HwT',16,0),('ain',24,0),('HUi',32,0),('fS-',48,0),('WoU',16,1),('_-r',24,1),('08r',32,1),('GE0',48,1)):
     old=Image.open(io.BytesIO(z.read('res/'+name))); assert old.size==(px,px),(name,old.size)
     w=px*3; big=w*4
-    r=render(round(big*432/260)); k=r.width/432
-    mark=r.crop((round(85*k),round(86*k),round(85*k)+big,round(86*k)+big))
-    if mono:
-        out=Image.new('RGBA',(big,big),(255,255,255,0)); out.putalpha(mark.getchannel('A'))
+    art=mark(big)
+    if mono: out=art
     else:
         out=Image.new('RGBA',(big,big),(0,0,0,0))
         ImageDraw.Draw(out).rounded_rectangle((0,0,big-1,big-1),radius=big*58//260,fill=(0,0,0,255))
-        out.alpha_composite(mark)
+        out.alpha_composite(art)
     out.resize((w,w),Image.LANCZOS).save(os.path.join(d,'res',name),
         'WEBP' if z.read('res/'+name)[:4]==b'RIFF' else 'PNG',lossless=True); done+=1
 
@@ -236,9 +241,48 @@ def save(name,img):
     img.save(os.path.join(d,name),'WEBP' if z.read(name)[:4]==b'RIFF' else 'PNG',lossless=True)
 swirls=('res/juT','res/9cP','res/0wS','res/AO8')
 for name in swirls:
-    w=Image.open(io.BytesIO(z.read(name))).width
-    mark=render(w*6); k=mark.width//6
-    save(name,mark.crop((k,k,mark.width-k,mark.height-k)).resize((w,w),Image.LANCZOS))
+    save(name,mark(Image.open(io.BytesIO(z.read(name))).width))
+# one-colour silhouettes of the filled leaves (themed and notification icons) become lines as well
+def silhouette(img):
+    al=np.array(img)[...,3]>128
+    ys,xs=np.nonzero(al)
+    if len(ys)<50: return None
+    box=(int(xs.min()),int(ys.min()),int(xs.max())+1,int(ys.max())+1)
+    cut=Image.fromarray(al[box[1]:box[3],box[0]:box[2]].astype('uint8')*255).resize((48,48))
+    return box,np.array(cut)>127,(box[2]-box[0])/(box[3]-box[1])
+_,shape,ratio=silhouette(render(432))
+traced=0
+for name in z.namelist():
+    if not name.startswith('res/') or name in swirls or z.read(name)[:4] not in (b'\x89PNG',b'RIFF'): continue
+    im=Image.open(io.BytesIO(z.read(name))).convert('RGBA')
+    if not 16<=im.width<=600: continue
+    got=silhouette(im)
+    if not got: continue
+    box,m,r=got
+    px=np.array(im); px=px[px[...,3]>128][:,:3].astype(int)
+    if abs(r-ratio)>0.15 or (m&shape).sum()/(m|shape).sum()<0.82 or px.std(0).max()>12: continue
+    w=max(im.width,im.height); art=mark(w*2)
+    art=art.crop(art.getbbox()).resize((box[2]-box[0],box[3]-box[1]),Image.LANCZOS)
+    out=Image.new('RGBA',im.size,(0,0,0,0))
+    solid=Image.new('RGBA',art.size,tuple(int(v) for v in px.mean(0))+(0,)); solid.putalpha(art.getchannel('A'))
+    out.paste(solid,box[:2]); save(name,out); traced+=1
+print('silhouettes traced',traced)
+
+# the two vector copies of the logo (storage screen)
+old_paths={}
+for name in z.namelist():
+    b=z.read(name)
+    if not name.startswith('res/') or b[:4]!=b'\x03\x00\x08\x00' or b'M\x00 \x002\x003\x005\x00' not in b and b'M 235.0 840.7' not in b: continue
+    strs,flags,size=axml.read_pool(b,8)
+    for i,v in enumerate(strs):
+        if v.startswith('M 235.0 840.7 C 199.5'): strs[i]=LINES['upper']
+        elif v.startswith('M 235.0 840.7 C 255.8'): strs[i]=LINES['lower']
+        else: continue
+        old_paths[name]=1
+    body=axml.write_pool(strs,flags)+open(os.path.join(d,name),'rb').read()[8+size:]
+    open(os.path.join(d,name),'wb').write(struct.pack('<HHI',3,8,8+len(body))+body)
+assert len(old_paths)==2,old_paths
+
 white=0
 for name in z.namelist():
     if not name.startswith('res/') or name in swirls or name.endswith('.9.png') or z.read(name)[:4] not in (b'\x89PNG',b'RIFF'): continue

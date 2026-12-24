@@ -36,17 +36,25 @@ open(RESTORE,'w').write(s)
 os.makedirs(d+'/smali_classes3/bare',exist_ok=True)
 def esc(t): return t.encode('unicode_escape').decode().replace('\\x','\\u00').replace('"','\\"')
 
+def text(both):
+    tr,en=both
+    return f'''const-string v1, "{esc(tr)}"
+    const-string v3, "{esc(en)}"
+    invoke-static {{v1, v3}}, Lbare/Plain;->t(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1'''
+
 def dialog(title,message,yes,no,listener):
     return f'''
+    invoke-static {{v0}}, Lbare/Crash;->install(Landroid/content/Context;)V
     invoke-static {{v0}}, Lm01;->a(Landroid/content/Context;)Landroid/app/AlertDialog$Builder;
     move-result-object v0
-    const-string v1, "{esc(title)}"
+    {text(title)}
     invoke-virtual {{v0, v1}}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-    const-string v1, "{esc(message)}"
+    {text(message)}
     invoke-virtual {{v0, v1}}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-    const-string v1, "{esc(yes)}"
+    {text(yes)}
     invoke-virtual {{v0, v1, {listener}}}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-    const-string v1, "{esc(no)}"
+    {text(no)}
     invoke-virtual {{v0, v1, {listener}}}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
     invoke-virtual {{v0}}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 '''
@@ -67,6 +75,21 @@ open(d+'/smali_classes3/bare/Plain.smali','w').write(f'''.class public final Lba
     return-void
 .end method
 
+.method private static t(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+    invoke-static {{}}, Ljava/util/Locale;->getDefault()Ljava/util/Locale;
+    move-result-object v0
+    invoke-virtual {{v0}}, Ljava/util/Locale;->getLanguage()Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "tr"
+    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :en
+    return-object p0
+    :en
+    return-object p1
+.end method
+
 .method private static key()[B
     .locals 2
     const-string v0, "{esc(KEY)}"
@@ -77,13 +100,13 @@ open(d+'/smali_classes3/bare/Plain.smali','w').write(f'''.class public final Lba
 .end method
 
 .method public static save({P}BareBackupCreateFragment;)V
-    .locals 3
+    .locals 4
     new-instance v2, Lbare/Plain;
     invoke-direct {{v2}}, Lbare/Plain;-><init>()V
     iput-object p0, v2, Lbare/Plain;->q:Ljava/lang/Object;
     invoke-virtual {{p0}}, Lorg/chromium/chrome/browser/settings/ChromeBaseSettingsFragment;->I0()Landroid/content/Context;
     move-result-object v0
-{dialog('Yedek şifrelensin mi?','Şifresiz yedek kolay açılır: dosyayı ele geçiren herkes kayıtlı şifrelerine ve oturumlarına ulaşabilir.','Şifresiz kaydet','Şifreli','v2')}
+{dialog(('Yedek şifrelensin mi?','Encrypt the backup?'),('Şifresiz yedek kolay açılır: dosyayı ele geçiren herkes kayıtlı şifrelerine ve oturumlarına ulaşabilir.','A backup without a passphrase is easy to open: anyone who gets the file can reach your saved passwords and sessions.'),('Şifresiz kaydet','No passphrase'),('Şifreli','Encrypt'),'v2')}
     return-void
 .end method
 
@@ -97,12 +120,12 @@ open(d+'/smali_classes3/bare/Plain.smali','w').write(f'''.class public final Lba
 .end method
 
 .method public run()V
-    .locals 2
+    .locals 4
     iget-object v0, p0, Lbare/Plain;->q:Ljava/lang/Object;
     check-cast v0, {P}BareBackupRestoreFragment;
     invoke-virtual {{v0}}, Lorg/chromium/chrome/browser/settings/ChromeBaseSettingsFragment;->I0()Landroid/content/Context;
     move-result-object v0
-{dialog('Yedeği aç','Bu yedeği şifresiz mi kaydettin?','Şifresiz aç','Şifre gir','p0')}
+{dialog(('Yedeği aç','Open backup'),('Bu yedeği şifresiz mi kaydettin?','Did you save this backup without a passphrase?'),('Şifresiz aç','Open without'),('Şifre gir','Enter passphrase'),'p0')}
     return-void
 .end method
 

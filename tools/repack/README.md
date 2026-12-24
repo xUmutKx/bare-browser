@@ -18,7 +18,8 @@ python3 tools/repack/clean_links.py dec r8.jar out            # copied and share
 # after `apktool b`, before zipalign: zip -j unsigned.apk out/classes4.dex
 # (r8.jar: com.android.tools:r8 from https://dl.google.com/dl/android/maven2/)
 python3 tools/repack/strip_icons.py dec                      # tab group strip: no white disc
-python3 tools/repack/download_banner.py dec                  # download message stays until the end
+python3 tools/repack/download_line.py dec                    # download line stays, its words centred
+python3 tools/repack/chip_icon.py dec                        # reading mode button without words
 python3 tools/repack/menu_edit.py dec                        # long press a menu entry to edit the menu in place
 python3 tools/repack/plain.py dec                             # backup without a passphrase
 python3 tools/repack/amoled.py dec fw/res/values/public.xml   # needs `pip install brotli`
