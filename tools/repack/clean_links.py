@@ -33,7 +33,7 @@ for f in glob.glob(d+'/smali*/**/*.smali',recursive=True):
 assert total>=10,total
 with tempfile.TemporaryDirectory() as t:
     android=os.path.join(os.path.dirname(os.path.abspath(r8)),'android.jar')   # the SDK's, next to r8.jar
-    subprocess.run(['javac','--release','11','-classpath',android,'-d',t,*glob.glob(HERE+'/*.java')],check=True)
+    subprocess.run(['javac','--release','11','-classpath',android,'-d',t,*glob.glob(HERE+'/*.java'),*glob.glob(HERE+'/../stubs/**/*.java',recursive=True)],check=True)
     os.makedirs(out,exist_ok=True)
     subprocess.run(['java','-cp',r8,'com.android.tools.r8.D8','--release','--min-api','29','--lib',android,'--output',out,
                     *glob.glob(t+'/bare/*.class')],check=True)
