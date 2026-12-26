@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Bare. Common sites show a black-tile, white-glyph icon in place of their own favicon.
-# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. Icons are the ones in icons/ next to this script.
+# For an `apktool d -r` decoded 2.3.0 armeabi-v7a APK. Icons are the ones in icons/ next to this script.
 # Usage: favicons.py <decoded dir>
 import sys,os,shutil
 d=sys.argv[1]
@@ -111,10 +111,10 @@ old=d+'/smali/org/chromium/chrome/browser/tab/TabFavicon.smali'
 insert(old,'.method public static onFaviconAvailable(',
  f'\n    invoke-static {{p0, p1}}, Lbare/Fav;->tab({TAB}Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object p1\n')
 # icons looked up by address (new tab, suggestions, history, bookmarks)
-insert(d+'/smali_classes2/pk8.smali','.method public final b(Lorg/chromium/url/GURL;II'+CB+')Z',
+insert(d+'/smali_classes2/go8.smali','.method public final b(Lorg/chromium/url/GURL;II'+CB+')Z',
  f'\n    invoke-static {{p1, p4}}, Lbare/Fav;->wrap(Lorg/chromium/url/GURL;{CB}){CB}\n\n    move-result-object p4\n')
 # search engine list and address bar: the icons bundled for them are picked by host here
-se=d+'/smali/w51.smali'
+se=d+'/smali/f81.smali'
 s=open(se).read(); x='    :cond_1\n    const/4 v1, 0x0\n'; assert s.count(x)==1
 s=s.replace(x,'''    :cond_1
     if-eqz p1, :bare_none
@@ -140,7 +140,7 @@ s=s.replace(x,'''    :cond_1
 # classes.dex is at the method-reference limit: the patched class moves to the new dex
 os.makedirs(d+'/smali_classes3/bare',exist_ok=True)
 os.rename(old,d+'/smali_classes3/TabFavicon.smali')
-os.rename(se,d+'/smali_classes3/w51.smali')
+os.rename(se,d+'/smali_classes3/f81.smali')
 
 open(d+'/smali_classes3/bare/Fav.smali','w').write(f""".class public final Lbare/Fav;
 .super Ljava/lang/Object;

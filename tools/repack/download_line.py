@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Bare. The download line and words in the address bar stay for the whole download (they went after
 # three seconds), and the words are centred on the bar and shrink to fit instead of sitting off to
-# one side. For an `apktool d -r` decoded 2.2.0 APK. Usage: download_line.py <decoded dir>
+# one side. For an `apktool d -r` decoded 2.3.0 APK. Usage: download_line.py <decoded dir>
 import sys,re
 d=sys.argv[1]
 def patch(path,edits):
@@ -11,13 +11,13 @@ def patch(path,edits):
         s=re.sub(a,lambda m: b(m) if callable(b) else b,s)
     open(path,'w').write(s)
 # the "only briefly" test of refresh()
-patch(d+'/smali/pd1.smali',[(r'\n    if-gez v0, :cond_2\n',"\n")])
+patch(d+'/smali/yf1.smali',[(r'\n    if-gez v0, :cond_2\n',"\n")])
 NL=r'(?:\s|\.line \d+)*'
-patch(d+'/smali/fy8.smali',[
+patch(d+'/smali/w19.smali',[
  # centre: the same room on both sides of the middle of the bar
  (r'\n    :cond_b\n'+NL+r'sub-float p0, v5, v0\n','''
     :cond_b
-    sget-object v1, Lpd1;->e:Landroid/graphics/RectF;
+    sget-object v1, Lyf1;->e:Landroid/graphics/RectF;
 
     invoke-virtual {v1}, Landroid/graphics/RectF;->centerX()F
 

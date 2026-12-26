@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Bare. Install as org.barebrowser.test, named Bare, next to the official app.
 # The version code goes up by 10, so icon caches keyed on it drop the old blue icon.
-# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. Usage: rename.py <decoded dir>
+# For an `apktool d -r` decoded 2.3.0 armeabi-v7a APK. Usage: rename.py <decoded dir>
 import sys,os,glob
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import axml

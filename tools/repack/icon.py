@@ -141,15 +141,18 @@ assert leaf>=20,leaf
 print('leaf colours',leaf)
 
 # the logo on the new tab and welcome screens is drawn by code from these colour arrays
-p=d+'/smali/py0.smali'; t=open(p).read()
+p=d+'/smali/y01.smali'; t=open(p).read()
 def flat(t,label,colour):
     a=t.index('    :'+label+'\n    .array-data 4\n'); b=t.index('    .end array-data',a)
     return t[:a]+'    :%s\n    .array-data 4\n'%label+'        %s\n'%colour*10+t[b:]
 WHITE,GREY='-0x1','-0x414142'
 t=flat(t,'array_1',WHITE); t=flat(t,'array_2',WHITE)
 old=re.findall(r'const-string v0, "(M [^"]+)"',t); assert len(old)==2
+# the outlines reach further out than the filled leaves did and the animation moves them up and
+# down: shrink them about the middle so the top is never cut off
+def fit(path,k=0.86): return re.sub(r'[0-9]+(?:\.[0-9]+)?',lambda m:'%.1f'%(512+(float(m[0])-512)*k),path)
 for a,b in zip(old,(LINES['upper'],LINES['lower'])):
-    t=t.replace('"%s"'%a,'"%s"'%b)
+    t=t.replace('"%s"'%a,'"%s"'%fit(b))
 for reg,old,new in (('I',('-0x59371a','-0x9a8451'),WHITE),('J',('-0x998147','-0x4e2b14'),WHITE)):
     for v,o in zip(('v0','v1'),old):
         x=f'const {v}, {o}\n'; assert t.count(x)==1,x; t=t.replace(x,f'const {v}, {new}\n')
@@ -281,7 +284,7 @@ for name in z.namelist():
         old_paths[name]=1
     body=axml.write_pool(strs,flags)+open(os.path.join(d,name),'rb').read()[8+size:]
     open(os.path.join(d,name),'wb').write(struct.pack('<HHI',3,8,8+len(body))+body)
-assert len(old_paths)==2,old_paths
+assert len(old_paths)>=2,old_paths
 
 white=0
 for name in z.namelist():
@@ -296,12 +299,12 @@ for name in z.namelist():
 print('whitened blue symbols',white)
 
 # download message: its arrow and check mark in the text colour instead of the accent colour. The
-# two drawables are the only files that use the colour 0x7f07027d.
+# two drawables are the only files that use the colour 0x7f070282.
 done_xml=0
 for name in z.namelist():
     if not name.startswith('res/') or z.read(name)[:4]!=b'\x03\x00\x08\x00': continue
     x=bytearray(z.read(name))
-    if struct.pack('<HBBI',8,0,1,0x7f07027d) not in x: continue
+    if struct.pack('<HBBI',8,0,1,0x7f070282) not in x: continue
     o=8
     while o<len(x):
         t,hs,size=struct.unpack_from('<HHI',x,o)
@@ -309,7 +312,7 @@ for name in z.namelist():
             ext=o+hs; astart,asize,c=struct.unpack_from('<HHH',x,ext+8)
             for i in range(c):
                 at=ext+astart+i*asize+12; typ=x[at+3]; val=struct.unpack_from('<I',x,at+4)[0]
-                if typ==1 and val==0x7f07027d: x[at+3]=0x1c; struct.pack_into('<I',x,at+4,0x33808080)
+                if typ==1 and val==0x7f070282: x[at+3]=0x1c; struct.pack_into('<I',x,at+4,0x33808080)
                 elif typ==2 and val==0x7f050178: struct.pack_into('<I',x,at+4,0x01010036)
         o+=size
     open(os.path.join(d,name),'wb').write(x); done_xml+=1

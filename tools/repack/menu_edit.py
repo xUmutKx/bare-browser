@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Bare. Long press an entry of a list menu (page and link menus, tab menus...) to edit the menu in
 # place: move entries, hide them with the eye, bring hidden ones back from the bottom.
-# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. Usage: menu_edit.py <decoded dir>
+# For an `apktool d -r` decoded 2.3.0 armeabi-v7a APK. Usage: menu_edit.py <decoded dir>
 import sys,os,glob
 d=sys.argv[1]
 def one(name):
@@ -9,16 +9,16 @@ def one(name):
 def edit(p,a,b):
     s=open(p).read(); assert s.count(a)==1,(p,a,s.count(a)); open(p,'w').write(s.replace(a,b))
 MODEL='Lorg/chromium/ui/modelutil/PropertyModel;'
-# the obfuscated names used below must be what they are in 2.2.0
-for n,x in (('r59','.field public final b:'+MODEL),('zu8','.method public N(I)Ljava/lang/Object;'),
-            ('nu8',' b:Likc;'),('ux3',' a:Landroid/content/Context;')):
+# the obfuscated names used below must be what they are in 2.3.0
+for n,x in (('i99','.field public final b:'+MODEL),('qy8','.method public N(I)Ljava/lang/Object;'),
+            ('ey8',' b:Lznc;'),('h14',' a:Landroid/content/Context;')):
     assert x in open(one(n)).read(),(n,x)
 # every list menu builds its adapter here: drop hidden entries, apply the saved order
-p=one('xu8'); s=open(p).read()
-a=s.index('.method public static d(Ls59;'); b=s.index('\n',s.index('.locals',a))+1
-open(p,'w').write(s[:b]+'\n    invoke-static {p0}, Lbare/Menu;->apply(Ls59;)V\n'+s[b:])
+p=one('oy8'); s=open(p).read()
+a=s.index('.method public static d(Lj99;'); b=s.index('\n',s.index('.locals',a))+1
+open(p,'w').write(s[:b]+'\n    invoke-static {p0}, Lbare/Menu;->apply(Lj99;)V\n'+s[b:])
 # and every row goes through here
-p=one('mu8'); s=open(p).read()
+p=one('dy8'); s=open(p).read()
 a=s.index('.method public final getView('); b=s.index('.end method',a)
 m=s[a:b]; x='invoke-virtual {p2, p0}, Landroid/view/View;->setEnabled(Z)V\n'; assert m.count(x)==1
 m=m.replace(x,x+f'\n    invoke-static {{p2, v2}}, Lbare/Menu;->bind(Landroid/view/View;{MODEL})V\n')
@@ -40,7 +40,7 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
 
 .method public static prefs()Landroid/content/SharedPreferences;
     .locals 3
-    sget-object v0, Lux3;->a:Landroid/content/Context;
+    sget-object v0, Lh14;->a:Landroid/content/Context;
     const-string v1, "bare_menu"
     const/4 v2, 0x0
     invoke-virtual {v0, v1, v2}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
@@ -60,8 +60,8 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     .locals 3
     const/4 v2, 0x0
     if-eqz p0, :none
-    sget-object v0, Lnu8;->b:Likc;
-    invoke-virtual {p0, v0}, Lorg/chromium/ui/modelutil/PropertyModel;->h(Lckc;)Ljava/lang/Object;
+    sget-object v0, Ley8;->b:Lznc;
+    invoke-virtual {p0, v0}, Lorg/chromium/ui/modelutil/PropertyModel;->h(Ltnc;)Ljava/lang/Object;
     move-result-object v0
     instance-of v1, v0, Ljava/lang/CharSequence;
     if-eqz v1, :none
@@ -75,15 +75,15 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     return-object v2
 .end method
 
-.method public static at(Ls59;I)Ljava/lang/String;
+.method public static at(Lj99;I)Ljava/lang/String;
     .locals 2
-    iget-object v0, p0, Lzu8;->r:Ljava/util/ArrayList;
+    iget-object v0, p0, Lqy8;->r:Ljava/util/ArrayList;
     invoke-virtual {v0, p1}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
     move-result-object v0
-    instance-of v1, v0, Lr59;
+    instance-of v1, v0, Li99;
     if-eqz v1, :none
-    check-cast v0, Lr59;
-    iget-object v0, v0, Lr59;->b:Lorg/chromium/ui/modelutil/PropertyModel;
+    check-cast v0, Li99;
+    iget-object v0, v0, Li99;->b:Lorg/chromium/ui/modelutil/PropertyModel;
     invoke-static {v0}, Lbare/Menu;->title(Lorg/chromium/ui/modelutil/PropertyModel;)Ljava/lang/String;
     move-result-object v0
     return-object v0
@@ -92,9 +92,9 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     return-object v0
 .end method
 
-.method public static rank(Ls59;I)I
+.method public static rank(Lj99;I)I
     .locals 3
-    invoke-static {p0, p1}, Lbare/Menu;->at(Ls59;I)Ljava/lang/String;
+    invoke-static {p0, p1}, Lbare/Menu;->at(Lj99;I)Ljava/lang/String;
     move-result-object v0
     const-string v1, "o:"
     invoke-static {v1, v0}, Lbare/Menu;->key(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -120,11 +120,11 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     return v0
 .end method
 
-.method public static apply(Ls59;)V
+.method public static apply(Lj99;)V
     .locals 1
     :try_start
-    invoke-static {p0}, Lbare/Menu;->hide(Ls59;)V
-    invoke-static {p0}, Lbare/Menu;->order(Ls59;)V
+    invoke-static {p0}, Lbare/Menu;->hide(Lj99;)V
+    invoke-static {p0}, Lbare/Menu;->order(Lj99;)V
     :try_end
     .catch Ljava/lang/RuntimeException; {:try_start .. :try_end} :failed
     return-void
@@ -134,16 +134,16 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
 .end method
 
 # remove hidden entries, unless that would leave the menu without any entry
-.method public static hide(Ls59;)V
+.method public static hide(Lj99;)V
     .locals 5
-    iget-object v0, p0, Lzu8;->r:Ljava/util/ArrayList;
+    iget-object v0, p0, Lqy8;->r:Ljava/util/ArrayList;
     invoke-virtual {v0}, Ljava/util/ArrayList;->size()I
     move-result v0
     const/4 v1, 0x0
     const/4 v2, 0x0
     :count
     if-ge v1, v0, :counted
-    invoke-static {p0, v1}, Lbare/Menu;->at(Ls59;I)Ljava/lang/String;
+    invoke-static {p0, v1}, Lbare/Menu;->at(Lj99;I)Ljava/lang/String;
     move-result-object v3
     if-eqz v3, :next
     invoke-static {v3}, Lbare/Menu;->hidden(Ljava/lang/String;)Z
@@ -158,13 +158,13 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     add-int/lit8 v1, v0, -0x1
     :remove
     if-ltz v1, :done
-    invoke-static {p0, v1}, Lbare/Menu;->at(Ls59;I)Ljava/lang/String;
+    invoke-static {p0, v1}, Lbare/Menu;->at(Lj99;I)Ljava/lang/String;
     move-result-object v3
     if-eqz v3, :keep
     invoke-static {v3}, Lbare/Menu;->hidden(Ljava/lang/String;)Z
     move-result v4
     if-eqz v4, :keep
-    invoke-virtual {p0, v1}, Lzu8;->N(I)Ljava/lang/Object;
+    invoke-virtual {p0, v1}, Lqy8;->N(I)Ljava/lang/Object;
     :keep
     add-int/lit8 v1, v1, -0x1
     goto :remove
@@ -173,15 +173,15 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
 .end method
 
 # sort each run of entries between dividers by saved rank, and remember the runs
-.method public static order(Ls59;)V
+.method public static order(Lj99;)V
     .locals 9
-    iget-object v0, p0, Lzu8;->r:Ljava/util/ArrayList;
+    iget-object v0, p0, Lqy8;->r:Ljava/util/ArrayList;
     invoke-virtual {v0}, Ljava/util/ArrayList;->size()I
     move-result v0
     const/4 v1, 0x0
     :run
     if-ge v1, v0, :done
-    invoke-static {p0, v1}, Lbare/Menu;->at(Ls59;I)Ljava/lang/String;
+    invoke-static {p0, v1}, Lbare/Menu;->at(Lj99;I)Ljava/lang/String;
     move-result-object v2
     if-nez v2, :start
     add-int/lit8 v1, v1, 0x1
@@ -190,7 +190,7 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     move v3, v1
     :end
     if-ge v3, v0, :sort
-    invoke-static {p0, v3}, Lbare/Menu;->at(Ls59;I)Ljava/lang/String;
+    invoke-static {p0, v3}, Lbare/Menu;->at(Lj99;I)Ljava/lang/String;
     move-result-object v2
     if-eqz v2, :sort
     add-int/lit8 v3, v3, 0x1
@@ -204,14 +204,14 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
     :inner
     if-le v5, v1, :inserted
     add-int/lit8 v6, v5, -0x1
-    invoke-static {p0, v6}, Lbare/Menu;->rank(Ls59;I)I
+    invoke-static {p0, v6}, Lbare/Menu;->rank(Lj99;I)I
     move-result v7
-    invoke-static {p0, v5}, Lbare/Menu;->rank(Ls59;I)I
+    invoke-static {p0, v5}, Lbare/Menu;->rank(Lj99;I)I
     move-result v8
     if-le v7, v8, :inserted
-    invoke-virtual {p0, v5}, Lzu8;->N(I)Ljava/lang/Object;
+    invoke-virtual {p0, v5}, Lqy8;->N(I)Ljava/lang/Object;
     move-result-object v7
-    invoke-virtual {p0, v6, v7}, Lzu8;->add(ILjava/lang/Object;)V
+    invoke-virtual {p0, v6, v7}, Lqy8;->add(ILjava/lang/Object;)V
     move v5, v6
     goto :inner
     :inserted
@@ -264,7 +264,7 @@ open(d+'/smali_classes3/bare/Menu.smali','w',encoding='utf-8').write(""".class p
 """)
 
 # the editor: the same list with its own rows (Turkish on a Turkish phone, English otherwise)
-ITEM_TEXT='0x7f010865'; ROW_TEXT='0x7f01086b'; EYE='0x7f090174'; EYE_OFF='0x7f090175'; ARROW='0x7f09013f'
+ITEM_TEXT='0x7f010879'; ROW_TEXT='0x7f01087f'; EYE='0x7f090179'; EYE_OFF='0x7f09017a'; ARROW='0x7f09013f'
 MENU='Lbare/Menu;'
 open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class public final Lbare/Edit;
 .super Landroid/widget/BaseAdapter;
@@ -272,7 +272,7 @@ open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class p
 
 .field public list:Landroid/widget/ListView;
 .field public old:Landroid/widget/ListAdapter;
-.field public model:Ls59;
+.field public model:Lj99;
 .field public shown:Ljava/util/ArrayList;
 .field public hidden:Ljava/util/ArrayList;
 .field public size:F
@@ -287,9 +287,9 @@ open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class p
     invoke-virtual {p1}, Landroid/widget/ListView;->getAdapter()Landroid/widget/ListAdapter;
     move-result-object v0
     iput-object v0, p0, Lbare/Edit;->old:Landroid/widget/ListAdapter;
-    check-cast v0, Lov9;
-    iget-object v0, v0, Lov9;->q:Ls59;
-    iput-object v0, p0, Lbare/Edit;->model:Ls59;
+    check-cast v0, Lfz9;
+    iget-object v0, v0, Lfz9;->q:Lj99;
+    iput-object v0, p0, Lbare/Edit;->model:Lj99;
     # look exactly like the row that was pressed
     const v1, """+ITEM_TEXT+"""
     invoke-virtual {p2, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
@@ -317,7 +317,7 @@ open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class p
     new-instance v1, Ljava/util/ArrayList;
     invoke-direct {v1}, Ljava/util/ArrayList;-><init>()V
     iput-object v1, p0, Lbare/Edit;->shown:Ljava/util/ArrayList;
-    iget-object v2, v0, Lzu8;->r:Ljava/util/ArrayList;
+    iget-object v2, v0, Lqy8;->r:Ljava/util/ArrayList;
     invoke-virtual {v2}, Ljava/util/ArrayList;->size()I
     move-result v2
     const/4 v3, 0x0
@@ -325,7 +325,7 @@ open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class p
     const/4 v5, 0x0
     :items
     if-ge v3, v2, :items_done
-    invoke-static {v0, v3}, """+MENU+"""->at(Ls59;I)Ljava/lang/String;
+    invoke-static {v0, v3}, """+MENU+"""->at(Lj99;I)Ljava/lang/String;
     move-result-object v6
     if-nez v6, :entry
     # a gap: remember it only if entries came before
@@ -664,8 +664,8 @@ open(d+'/smali_classes3/bare/Edit.smali','w',encoding='utf-8').write(""".class p
     move-result-object v4
 
     if-nez v1, :not_done
-    iget-object v5, p0, Lbare/Edit;->model:Ls59;
-    invoke-static {v5}, """+MENU+"""->apply(Ls59;)V
+    iget-object v5, p0, Lbare/Edit;->model:Lj99;
+    invoke-static {v5}, """+MENU+"""->apply(Lj99;)V
     iget-object v5, p0, Lbare/Edit;->list:Landroid/widget/ListView;
     iget-object v6, p0, Lbare/Edit;->old:Landroid/widget/ListAdapter;
     invoke-virtual {v5, v6}, Landroid/widget/ListView;->setAdapter(Landroid/widget/ListAdapter;)V

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Bare. Tab group strip: no white disc behind the favicons, and the favicon sits large in the circle.
-# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. Usage: strip_icons.py <decoded dir>
+# For an `apktool d -r` decoded 2.3.0 armeabi-v7a APK. Usage: strip_icons.py <decoded dir>
 import sys
-p=sys.argv[1]+'/smali/p5g.smali'
+p=sys.argv[1]+'/smali/h9g.smali'
 s=open(p).read()
 def edit(a,b):
     global s; assert s.count(a)==1,(a,s.count(a)); s=s.replace(a,b)
@@ -11,7 +11,7 @@ def one(x,y):
     global m; assert m.count(x)==1,(x,m.count(x)); m=m.replace(x,y)
 # Bare's own icons (black tile: black near the top edge) take the whole disc; a site's own favicon
 # keeps three quarters of it, centred
-call='    invoke-static {p0, p1, p2}, Lp5g;->l('
+call='    invoke-static {p0, p1, p2}, Lh9g;->l('
 one(call,'''    add-int/2addr p2, p3
 
     add-int/2addr p2, p3

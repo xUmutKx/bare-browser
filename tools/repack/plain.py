@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Bare. Offer (and default to) a backup that needs no passphrase, in a 2.2.0 armeabi-v7a
+# Bare. Offer (and default to) a backup that needs no passphrase, in a 2.3.0 armeabi-v7a
 # apktool -r decoded APK. The file keeps Bare's container format, sealed with a passphrase that
 # is built into the app, so anyone holding the file can open it.
 import sys,os,re
@@ -25,7 +25,7 @@ open(CREATE,'w').write(s)
 
 s=open(RESTORE).read()
 a='iput-object v1, p1, %sBareBackupButtonPreference;->f0:Ljava/lang/Runnable;' % P
-i=s.index('iput-object p0, v1, Lc11;->r:'); j=s.index(a,i); assert j-i<200
+i=s.index('iput-object p0, v1, Ll31;->r:'); j=s.index(a,i); assert j-i<200
 s=s[:j]+'''invoke-static {p0, v1}, Lbare/Plain;->wrap(%sBareBackupRestoreFragment;Ljava/lang/Runnable;)Ljava/lang/Runnable;
 
     move-result-object v1
@@ -46,7 +46,7 @@ def text(both):
 def dialog(title,message,yes,no,listener):
     return f'''
     invoke-static {{v0}}, Lbare/Crash;->install(Landroid/content/Context;)V
-    invoke-static {{v0}}, Lm01;->a(Landroid/content/Context;)Landroid/app/AlertDialog$Builder;
+    invoke-static {{v0}}, Lv21;->a(Landroid/content/Context;)Landroid/app/AlertDialog$Builder;
     move-result-object v0
     {text(title)}
     invoke-virtual {{v0, v1}}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
@@ -139,12 +139,12 @@ open(d+'/smali_classes3/bare/Plain.smali','w').write(f'''.class public final Lba
 
     check-cast v2, {P}BareBackupCreateFragment;
     if-ne p2, v0, :encrypted
-    new-instance v3, Ld01;
+    new-instance v3, Lm21;
     invoke-direct {{v3}}, Ljava/lang/Object;-><init>()V
-    iput-object v2, v3, Ld01;->a:{P}BareBackupCreateFragment;
+    iput-object v2, v3, Lm21;->a:{P}BareBackupCreateFragment;
     invoke-static {{}}, Lbare/Plain;->key()[B
     move-result-object v0
-    invoke-virtual {{v3, v1, v0}}, Ld01;->b(Z[B)V
+    invoke-virtual {{v3, v1, v0}}, Lm21;->b(Z[B)V
     return-void
     :encrypted
     invoke-virtual {{v2}}, {P}BareBackupCreateFragment;->X1enc()V

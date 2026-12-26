@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Bare. White page-loading bar in dark theme (blue stays in light theme, where white would not show).
-# For an `apktool d -r` decoded 2.2.0 armeabi-v7a APK. Usage: progress_white.py <decoded dir>
+# For an `apktool d -r` decoded 2.3.0 armeabi-v7a APK. Usage: progress_white.py <decoded dir>
 import sys
 p=sys.argv[1]+'/smali/org/chromium/chrome/browser/toolbar/ToolbarProgressBar.smali'
 s=open(p).read()
