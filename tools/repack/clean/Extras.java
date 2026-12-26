@@ -1,6 +1,15 @@
 package bare;
 
 import android.app.Activity;
+import java.util.Collections;
+import android.widget.FrameLayout;
+import android.widget.Button;
+import android.view.Gravity;
+import android.os.Looper;
+import android.os.Handler;
+import android.graphics.drawable.Icon;
+import android.content.pm.ShortcutManager;
+import android.content.pm.ShortcutInfo;
 import android.app.AlertDialog;
 import android.app.Application;
 import android.app.Fragment;
@@ -87,6 +96,71 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
     /** From Application.onCreate. */
     public static void install(Application app) {
         app.registerActivityLifecycleCallbacks(new Extras());
+        if (!app.getPackageName().equals(Application.getProcessName())) return;   // renderers have no storage
+        // The one-row toolbar of 2.3 is switched off once; the settings can bring it back.
+        if (!prefs(app).getBoolean("adaptive_off", false)) {
+            adaptive(app, false);
+            prefs(app).edit().putBoolean("adaptive_off", true).apply();
+        }
+        shortcut(app);
+    }
+
+    private static SharedPreferences appPrefs(Context c) {
+        return c.getSharedPreferences(c.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+    }
+
+    private static void adaptive(Context c, boolean on) {
+        appPrefs(c).edit().putBoolean("Bare.Appearance.AdaptiveAddressBar", on)
+                .putBoolean("Bare.Appearance.MinimalLayout", false).apply();
+    }
+
+    /** Long press on the app icon: the Bare+ settings. */
+    private static void shortcut(Context c) {
+        try {
+            Intent open = new Intent(Intent.ACTION_VIEW)
+                    .setClassName(c, "org.chromium.chrome.browser.settings.SettingsActivity")
+                    .putExtra("bare_plus", true);
+            c.getSystemService(ShortcutManager.class).addDynamicShortcuts(Collections.singletonList(
+                    new ShortcutInfo.Builder(c, "bare_plus").setShortLabel("Bare+")
+                            .setIcon(Icon.createWithResource(c, c.getApplicationInfo().icon))
+                            .setIntent(open).build()));
+        } catch (RuntimeException e) {
+            // no room for another shortcut: the button in the settings does the same
+        }
+    }
+
+    // The tab strip on phones: the app is told it runs on a tablet.
+
+    private static Boolean tablet;
+
+    private static boolean tablet(Context c) {
+        if (tablet != null) return tablet;
+        try {
+            SharedPreferences p = prefs(c);
+            boolean on = p.getBoolean("tablet", false);
+            if (on && p.getBoolean("tablet_pending", false)) {   // the last start never got going
+                on = false;
+                p.edit().putBoolean("tablet", false).putBoolean("tablet_pending", false).commit();
+            } else if (on) {
+                p.edit().putBoolean("tablet_pending", true).commit();
+            }
+            tablet = on;
+            return on;
+        } catch (RuntimeException e) {
+            return false;   // a process without storage, or too early
+        }
+    }
+
+    /** From DeviceFormFactor: 2 and up is a tablet. */
+    public static int bucket(Context c, int bucket) {
+        return tablet(c) ? 2 : bucket;
+    }
+
+    /** From the activities' configuration overrides, so that the tablet layouts are the ones loaded. */
+    public static boolean configure(Context c, Configuration override) {
+        if (!tablet(c)) return false;
+        override.smallestScreenWidthDp = 600;
+        return true;
     }
 
     /** From Application.onCreate: the switches and features the settings ask for. */
@@ -155,9 +229,19 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
     }
 
     @Override
-    public boolean onLongClick(final View page) {
-        final Activity a = activity(page.getContext());
+    public boolean onLongClick(View page) {
+        Activity a = activity(page.getContext());
         if (a == null) return false;
+        menu(a);
+        return true;
+    }
+
+    private static void restart(Context c) {
+        Toast.makeText(c, say("Uygulamayı son uygulamalardan kapatıp aç", "Close the app and open it again"),
+                Toast.LENGTH_LONG).show();
+    }
+
+    private static void menu(final Activity a) {
         final SharedPreferences p = prefs(a);
         final String yes = say("Açık", "On");
         final String no = say("Kapalı", "Off");
@@ -168,6 +252,10 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
             say("Bellek azalınca sekmeleri uyut: ", "Sleep tabs when memory is low: ")
                     + (p.getBoolean(SLEEP, true) ? yes : no),
             say("Düzeltmeler…", "Fixes…"),
+            say("Tek satır (adaptive) araç çubuğu: ", "One-row (adaptive) toolbar: ")
+                    + (appPrefs(a).getBoolean("Bare.Appearance.AdaptiveAddressBar", false) ? yes : no),
+            say("Üstte sekme şeridi (deneysel): ", "Tab strip on top (experimental): ")
+                    + (p.getBoolean("tablet", false) ? yes : no),
         };
         new AlertDialog.Builder(a).setTitle("Bare+").setItems(items, new DialogInterface.OnClickListener() {
             @Override
@@ -190,6 +278,13 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
                     p.edit().putBoolean(LOCK, on).apply();
                 } else if (which == 4) {
                     fixes(a);
+                } else if (which == 5) {
+                    adaptive(a, !appPrefs(a).getBoolean("Bare.Appearance.AdaptiveAddressBar", false));
+                    restart(a);
+                } else if (which == 6) {
+                    p.edit().putBoolean("tablet", !p.getBoolean("tablet", false))
+                            .putBoolean("tablet_pending", false).commit();
+                    restart(a);
                 } else {
                     p.edit().putBoolean(SLEEP, !p.getBoolean(SLEEP, true)).apply();
                     Toast.makeText(a, say("Uygulamayı kapatıp açınca geçerli", "Restart the app to apply"),
@@ -197,7 +292,6 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
                 }
             }
         }).show();
-        return true;
     }
 
     /** An invisible fragment, so that the picked image comes back without an activity of our own. */
@@ -293,6 +387,18 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
 
     @Override
     public void onActivityResumed(final Activity a) {
+        final SharedPreferences own = prefs(a);
+        if (own.getBoolean("tablet_pending", false)) {
+            new Handler(Looper.getMainLooper()).postDelayed(
+                    () -> own.edit().putBoolean("tablet_pending", false).apply(), 6000);
+        }
+        if (a.getClass().getName().endsWith(".SettingsActivity")) {
+            button(a);
+            if (a.getIntent().getBooleanExtra("bare_plus", false)) {
+                a.getIntent().removeExtra("bare_plus");
+                menu(a);
+            }
+        }
         if (prefs(a).getBoolean("navblack", false)) a.getWindow().setNavigationBarColor(Color.BLACK);
         boolean on = prefs(a).getBoolean(LOCK, false);
         if (Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(!on);
@@ -320,6 +426,19 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
                                 a.moveTaskToBack(true);
                             }
                         });
+    }
+
+    private static void button(final Activity a) {
+        ViewGroup content = a.findViewById(android.R.id.content);
+        if (content == null || content.findViewWithTag("bare_plus") != null) return;
+        Button b = new Button(a);
+        b.setTag("bare_plus");
+        b.setText("Bare+");
+        b.setOnClickListener(v -> menu(a));
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        int m = Math.round(16 * a.getResources().getDisplayMetrics().density);
+        at.setMargins(m, m, m, 4 * m);
+        content.addView(b, at);
     }
 
     @Override

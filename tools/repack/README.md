@@ -14,6 +14,7 @@ python3 tools/repack/captions.py dec
 python3 tools/repack/scroll_invisible.py dec
 python3 tools/repack/favicons.py dec                         # black-tile icons: icons/*.svg, shipped as their 192px renderings
 python3 tools/repack/progress_white.py dec                   # white loading bar in dark theme
+python3 tools/repack/greys.py dec                               # AMOLED: greys written into the code (after favicons)
 python3 tools/repack/extras.py dec                              # long press on the home page: wallpaper, app lock, tab discarding
 python3 tools/repack/clean_links.py dec r8.jar out            # copied and shared links lose trackers   # needs android.jar (Android SDK) next to r8.jar
 # after `apktool b`, before zipalign: zip -j unsigned.apk out/classes4.dex

@@ -12,3 +12,6 @@ edit(f,'const-wide/16 v8, 0x46\n','const-wide/16 v8, 0x1e\n')
 edit(f,'const-wide/16 v8, 0x226\n','const-wide/16 v8, 0xb4\n')
 s=open(f).read(); i=s.index('const-wide/16 v5, 0xc8\n'); a='const-wide/16 v8, 0x78\n'; assert s[i:].count(a)==1
 open(f,'w').write(s[:i]+s[i:].replace(a,'const-wide/16 v8, 0x0\n'))
+# and the one-row toolbar is not picked for a new install
+s=open(f).read(); i=s.index('"Bare.Appearance.AdaptiveAddressBar"'); x='const/4 v1, 0x1\n'; j=s.index(x,i); assert j-i<120
+open(f,'w').write(s[:j]+'const/4 v1, 0x0\n'+s[j+len(x):])

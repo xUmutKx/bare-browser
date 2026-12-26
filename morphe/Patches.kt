@@ -89,7 +89,7 @@ val renamePatch = rawResourcePatch(
 
 val welcomePatch = bytecodePatch(
     name = "Hızlı açılış animasyonu",
-    description = "Karşılama animasyonunu kısaltır.",
+    description = "Karşılama animasyonunu kısaltır; tek satır araç çubuğunu seçili getirmez.",
 ) {
     compatibleWith(BARE)
     execute { replaceClasses("welcome") }
@@ -151,6 +151,15 @@ val faviconsPatch = bytecodePatch(
     execute { replaceClasses("favicons") }
 }
 
+val greysPatch = bytecodePatch(
+    name = "AMOLED: koddaki griler",
+    description = "Adres çubuğu gibi rengi koda yazılmış yerler de siyah olur.",
+) {
+    compatibleWith(BARE)
+    dependsOn(faviconsPatch)
+    execute { replaceClasses("greys") }
+}
+
 val progressPatch = bytecodePatch(
     name = "Beyaz yükleme çubuğu",
     description = "Koyu temada sayfa yükleme çubuğu beyaz.",
@@ -187,7 +196,7 @@ val menuPatch = bytecodePatch(
 
 val extrasPatch = bytecodePatch(
     name = "Bare+ ayarları",
-    description = "Ana sayfaya uzun bas: duvar kağıdı, uygulama kilidi, sekme uyutma, düzeltmeler.",
+    description = "Ayarlardaki Bare+ düğmesi: duvar kağıdı, kilit, sekme uyutma, sekme şeridi, düzeltmeler.",
 ) {
     compatibleWith(BARE)
     dependsOn(runtime)

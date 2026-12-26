@@ -10,7 +10,7 @@ ORIG=W+'/arm32'; IN=W+'/arm32.apk'
 FEATURES={'rename':['rename.py'],'welcome':['welcome_speed.py'],'blackmenu':['black_menu.py'],'captions':['captions.py'],
  'scroll':['scroll_invisible.py'],'backup':['plain.py'],'download':['download_line.py'],'favicons':['download_line.py','favicons.py'],
  'progress':['progress_white.py'],'strip':['strip_icons.py'],'chip':['chip_icon.py'],'menu':['menu_edit.py'],'extras':['extras.py'],
- 'clean':['clean_links.py'],'amoled':['amoled.py'],'icon':['icon.py']}
+ 'clean':['clean_links.py'],'greys':['download_line.py','favicons.py','greys.py'],'amoled':['amoled.py'],'icon':['icon.py']}
 ARGS={'clean_links.py':[W+'/r8.jar',W+'/clout'],'amoled.py':[W+'/public.xml'],'icon.py':[W+'/chk/res',IN]}
 def tree(d):
     r={}
@@ -39,8 +39,8 @@ def files(d):
     return {k:v for k,v in tree(d).items() if not re.match(r'(smali|build|original)',k) and k!='apktool.yml'}
 oc=classes(ORIG); of=files(ORIG); R={}
 for name in FEATURES:
-    base=W+'/work/download' if name=='favicons' else ORIG
-    bc=classes(base) if name=='favicons' else oc; bf=files(base) if name=='favicons' else of
+    base=W+'/work/'+{'favicons':'download','greys':'favicons'}[name] if name in ('favicons','greys') else ORIG
+    bc=classes(base) if base!=ORIG else oc; bf=files(base) if base!=ORIG else of
     d=W+'/work/'+name; c=classes(d); f=files(d)
     R[name]=({k:v[0] for k,v in c.items() if k not in bc or bc[k][1]!=v[1]},
              {k:v for k,v in f.items() if k not in bf or not filecmp.cmp(v,bf[k],shallow=False)},
