@@ -51,19 +51,63 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
         return "tr".equals(Locale.getDefault().getLanguage()) ? tr : en;
     }
 
+    // Fixes for upstream issues, off until switched on: key, Turkish, English.
+    private static final String[][] FIXES = {
+        {"dark", "Tüm siteleri koyu yap (#211, #435)", "Darken every site (#211, #435)"},
+        {"autoplay", "Videolar kendiliğinden oynamasın (#123)", "Videos do not play by themselves (#123)"},
+        {"lowram", "Az RAM modu (#460, #445)", "Low memory mode (#460, #445)"},
+        {"raster", "Titreyen düğmeler için GPU rasterleştirme kapalı (#75)", "No GPU rasterization, for flicker (#75)"},
+        {"nopull", "Çekince yenileme kapalı", "No pull to refresh"},
+        {"parallel", "Parçalı hızlı indirme", "Parallel downloading"},
+        {"navblack", "Gezinme çubuğu siyah (#387)", "Black navigation bar (#387)"},
+        {"nofav", "Adres çubuğunda site ikonu yok (#403)", "No site icon in the address bar (#403)"},
+    };
+    /** Read by Icons for the address bar. */
+    public static boolean hideFavicon;
+
+    private static void fixes(final Activity a) {
+        final SharedPreferences p = prefs(a);
+        String[] names = new String[FIXES.length];
+        final boolean[] on = new boolean[FIXES.length];
+        for (int i = 0; i < FIXES.length; i++) {
+            names[i] = say(FIXES[i][1], FIXES[i][2]);
+            on[i] = p.getBoolean(FIXES[i][0], false);
+        }
+        new AlertDialog.Builder(a).setTitle(say("Düzeltmeler", "Fixes"))
+                .setMultiChoiceItems(names, on, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which, boolean checked) {
+                        p.edit().putBoolean(FIXES[which][0], checked).apply();
+                    }
+                })
+                .setPositiveButton(say("Tamam (uygulamayı kapatıp aç)", "OK (restart the app)"), null)
+                .show();
+    }
+
     /** From Application.onCreate. */
     public static void install(Application app) {
         app.registerActivityLifecycleCallbacks(new Extras());
     }
 
-    /** From Application.onCreate: background tabs are dropped when the phone runs short of memory. */
+    /** From Application.onCreate: the switches and features the settings ask for. */
     public static void flags(Application app) {
         if (!app.getPackageName().equals(Application.getProcessName())) return;   // renderers have no storage
+        SharedPreferences p = prefs(app);
+        hideFavicon = p.getBoolean("nofav", false);
         CommandLine line = CommandLine.d;
-        if (line == null || !prefs(app).getBoolean(SLEEP, true)) return;
-        String on = line.b("enable-features");
-        String more = "AndroidSwapPressureTabDiscard";
-        line.a("enable-features", on == null || on.isEmpty() ? more : on + "," + more);
+        if (line == null) return;
+        String features = "";
+        if (p.getBoolean(SLEEP, true)) features += ",AndroidSwapPressureTabDiscard";
+        if (p.getBoolean("dark", false)) features += ",WebContentsForceDark";
+        if (p.getBoolean("parallel", false)) features += ",ParallelDownloading";
+        if (!features.isEmpty()) {
+            String on = line.b("enable-features");
+            line.a("enable-features", on == null || on.isEmpty() ? features.substring(1) : on + features);
+        }
+        if (p.getBoolean("autoplay", false)) line.a("autoplay-policy", "document-user-activation-required");
+        if (p.getBoolean("lowram", false)) line.a("enable-low-end-device-mode", null);
+        if (p.getBoolean("raster", false)) line.a("disable-gpu-rasterization", null);
+        if (p.getBoolean("nopull", false)) line.a("disable-pull-to-refresh-effect", null);
     }
 
     // The home page: long press for the settings, and the wallpaper behind it.
@@ -123,6 +167,7 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
             say("Uygulama kilidi: ", "App lock: ") + (p.getBoolean(LOCK, false) ? yes : no),
             say("Bellek azalınca sekmeleri uyut: ", "Sleep tabs when memory is low: ")
                     + (p.getBoolean(SLEEP, true) ? yes : no),
+            say("Düzeltmeler…", "Fixes…"),
         };
         new AlertDialog.Builder(a).setTitle("Bare+").setItems(items, new DialogInterface.OnClickListener() {
             @Override
@@ -143,6 +188,8 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
                     }
                     locked = false;
                     p.edit().putBoolean(LOCK, on).apply();
+                } else if (which == 4) {
+                    fixes(a);
                 } else {
                     p.edit().putBoolean(SLEEP, !p.getBoolean(SLEEP, true)).apply();
                     Toast.makeText(a, say("Uygulamayı kapatıp açınca geçerli", "Restart the app to apply"),
@@ -246,6 +293,7 @@ public final class Extras implements Application.ActivityLifecycleCallbacks, Vie
 
     @Override
     public void onActivityResumed(final Activity a) {
+        if (prefs(a).getBoolean("navblack", false)) a.getWindow().setNavigationBarColor(Color.BLACK);
         boolean on = prefs(a).getBoolean(LOCK, false);
         if (Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(!on);
         KeyguardManager k = (KeyguardManager) a.getSystemService(Context.KEYGUARD_SERVICE);

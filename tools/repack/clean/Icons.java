@@ -40,6 +40,9 @@ public final class Icons {
 
     /** In the address bar, whose colour follows the site: a glyph takes the colour that shows. */
     public static Drawable adapt(Drawable icon) {
+        if (Extras.hideFavicon && icon instanceof android.graphics.drawable.BitmapDrawable) {
+            return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
+        }
         return icon != null && !(icon instanceof VectorDrawable) && glyph(icon) ? new Glyph(icon) : icon;
     }
 
