@@ -9,34 +9,11 @@ def edit(a,b):
 a=s.index('.method public static m(Landroid/content/Context;Landroid/graphics/Bitmap;II)'); b=s.index('.end method',a); m=s[a:b]; old=m
 def one(x,y):
     global m; assert m.count(x)==1,(x,m.count(x)); m=m.replace(x,y)
-# Bare's own icons (black tile: black near the top edge) take the whole disc; a site's own favicon
-# keeps three quarters of it, centred
+# three quarters of the disc, centred
 call='    invoke-static {p0, p1, p2}, Lh9g;->l('
 one(call,'''    add-int/2addr p2, p3
 
     add-int/2addr p2, p3
-
-    invoke-virtual {p1}, Landroid/graphics/Bitmap;->getWidth()I
-
-    move-result v0
-
-    div-int/lit8 v0, v0, 0x2
-
-    invoke-virtual {p1}, Landroid/graphics/Bitmap;->getHeight()I
-
-    move-result v1
-
-    div-int/lit8 v1, v1, 0x10
-
-    invoke-virtual {p1, v0, v1}, Landroid/graphics/Bitmap;->getPixel(II)I
-
-    move-result v0
-
-    const/4 p3, 0x0
-
-    const/high16 v1, -0x1000000
-
-    if-eq v0, v1, :bare_full
 
     div-int/lit8 p3, p2, 0x8
 
@@ -44,14 +21,18 @@ one(call,'''    add-int/2addr p2, p3
 
     sub-int/2addr p2, p3
 
-    :bare_full
 '''+call)
-# the disc behind it turns black, so light default icons show on it
-one('    aput-object p0, p2, p1\n','''    const/high16 v1, -0x1000000
+# the disc behind it follows the theme: black, or white in the light theme
+one('    aput-object p0, p2, p1\n','''    invoke-static {}, Lbare/Icons;->disc()I
+
+    move-result v1
 
     invoke-virtual {p0, v1}, Landroid/graphics/drawable/Drawable;->setTint(I)V
 
     aput-object p0, p2, p1
 ''')
 s=s.replace(old,m)
-open(p,'w').write(s)
+# classes.dex is at the method-reference limit: the patched class moves to the new dex
+import os
+os.makedirs(sys.argv[1]+'/smali_classes3',exist_ok=True)
+os.remove(p); open(sys.argv[1]+'/smali_classes3/h9g.smali','w').write(s)

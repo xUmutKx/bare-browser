@@ -2,7 +2,8 @@
 # Bare. Common sites show a black-tile, white-glyph icon in place of their own favicon.
 # For an `apktool d -r` decoded 2.3.0 armeabi-v7a APK. Icons are the ones in icons/ next to this script.
 # Usage: favicons.py <decoded dir>
-import sys,os,shutil
+import sys,os
+from PIL import Image,ImageChops
 d=sys.argv[1]
 ICONS=os.path.join(os.path.dirname(os.path.abspath(__file__)),'icons')
 # site: icon names to try in the pack
@@ -94,11 +95,20 @@ f-droid.org:f_droid,fdroid
 apkmirror.com:apkmirror
 eksisozluk.com:eksi_sozluk,eksisozluk'''
 os.makedirs(d+'/assets/bare_fav',exist_ok=True); sites=0
+def glyph(path):
+    """The white glyph of a black-tile icon without its tile, filling the square."""
+    im=Image.open(path).convert('RGBA')
+    a=ImageChops.multiply(im.convert('L'),im.getchannel('A'))
+    a=a.crop(a.point(lambda v:255 if v>24 else 0).getbbox())
+    side=round(max(a.size)*1.08); square=Image.new('L',(side,side),0)
+    square.paste(a,((side-a.width)//2,(side-a.height)//2))
+    out=Image.new('RGBA',(256,256),(255,255,255,0)); out.putalpha(square.resize((256,256),Image.LANCZOS))
+    return out
 for line in want.split('\n'):
     site,names=line.split(':')
     n=next((x for x in names.split(',') if os.path.exists(f'{ICONS}/{x}.png')),None)
     if not n: continue
-    shutil.copy(f'{ICONS}/{n}.png',f'{d}/assets/bare_fav/{site}.png'); sites+=1
+    glyph(f'{ICONS}/{n}.png').save(f'{d}/assets/bare_fav/{site}.png'); sites+=1
 
 def insert(path,method,code):
     s=open(path).read(); a=s.index(method); b=s.index('\n',s.index('.locals',a))+1
@@ -187,6 +197,8 @@ open(d+'/smali_classes3/bare/Fav.smali','w').write(f""".class public final Lbare
     if-eqz v2, :parent
     invoke-static {{v2}}, Landroid/graphics/BitmapFactory;->decodeStream(Ljava/io/InputStream;)Landroid/graphics/Bitmap;
     move-result-object v4
+    invoke-static {{v4}}, Lbare/Icons;->themed(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;
+    move-result-object v4
     return-object v4
     :parent
     const/16 v2, 0x2e
@@ -242,4 +254,11 @@ open(d+'/smali_classes3/bare/Fav.smali','w').write(f""".class public final Lbare
     return-void
 .end method
 """)
+# the address bar: its colour follows the site, so the glyph picks its colour as it is drawn
+bar=d+'/smali/w19.smali'; s=open(bar).read(); a=s.index('.method public final draw(Landroid/graphics/Canvas;)V'); b=s.index('\n',s.index('.locals',a))+1
+open(bar,'w').write(s[:b]+'\n    iget-boolean v0, p0, Lw19;->r:Z\n\n    sput-boolean v0, Lbare/Icons;->dark:Z\n'+s[b:])
+view=d+'/smali/org/chromium/chrome/browser/omnibox/status/StatusView.smali'
+insert(view,'.method public final c(Landroid/graphics/drawable/Drawable;ILy1c;)V',
+ '\n    invoke-static {p1}, Lbare/Icons;->adapt(Landroid/graphics/drawable/Drawable;)Landroid/graphics/drawable/Drawable;\n\n    move-result-object p1\n')
+os.rename(view,d+'/smali_classes3/StatusView.smali')
 print('favicons:',sites,'sites')

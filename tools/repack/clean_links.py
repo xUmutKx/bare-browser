@@ -32,9 +32,10 @@ for f in glob.glob(d+'/smali*/**/*.smali',recursive=True):
     open(to,'w',encoding='utf-8').write(s); total+=n; files+=1
 assert total>=10,total
 with tempfile.TemporaryDirectory() as t:
-    subprocess.run(['javac','--release','11','-d',t,HERE+'/Clean.java',HERE+'/Crash.java',*glob.glob(HERE+'/stubs/android/content/*.java')],check=True)
+    android=os.path.join(os.path.dirname(os.path.abspath(r8)),'android.jar')   # the SDK's, next to r8.jar
+    subprocess.run(['javac','--release','11','-classpath',android,'-d',t,*glob.glob(HERE+'/*.java')],check=True)
     os.makedirs(out,exist_ok=True)
-    subprocess.run(['java','-cp',r8,'com.android.tools.r8.D8','--release','--min-api','29','--output',out,
+    subprocess.run(['java','-cp',r8,'com.android.tools.r8.D8','--release','--min-api','29','--lib',android,'--output',out,
                     *glob.glob(t+'/bare/*.class')],check=True)
     os.replace(out+'/classes.dex',out+'/classes4.dex')   # D8 always names it classes.dex
 print('clean links:',total,'calls in',files,'classes')
