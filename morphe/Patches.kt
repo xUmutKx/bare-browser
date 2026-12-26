@@ -203,6 +203,15 @@ val extrasPatch = bytecodePatch(
     execute { replaceClasses("extras") }
 }
 
+val tweaksPatch = bytecodePatch(
+    name = "Ortalı arama ve köşede eklenti düğmesi",
+    description = "Boş adres çubuğunda yazı ortada, düğmeler köşede; sekme kartında ikon yazının rengini alır.",
+) {
+    compatibleWith(BARE)
+    dependsOn(runtime)
+    execute { replaceClasses("tweaks") }
+}
+
 val cleanLinksPatch = bytecodePatch(
     name = "Temiz link",
     description = "Kopyalanan ve paylaşılan linklerden takip parametreleri silinir.",

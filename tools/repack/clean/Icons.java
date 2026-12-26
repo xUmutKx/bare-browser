@@ -46,7 +46,7 @@ public final class Icons {
         return icon != null && !(icon instanceof VectorDrawable) && glyph(icon) ? new Glyph(icon) : icon;
     }
 
-    private static boolean glyph(Drawable icon) {
+    static boolean glyph(Drawable icon) {
         int n = 32;
         Bitmap small = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
         Rect before = icon.copyBounds();
