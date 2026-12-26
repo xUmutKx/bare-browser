@@ -26,6 +26,8 @@ import android.os.ParcelFileDescriptor;
 import android.util.LruCache;
 import android.widget.ImageView;
 import java.io.File;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -41,6 +43,7 @@ public final class Downloads extends Drawable {
         }
     };
     private static final ExecutorService LOADER = Executors.newSingleThreadExecutor();
+    private static final Set<String> UNREADABLE = ConcurrentHashMap.newKeySet();
     private static final int SIZE = 144;
 
     private final String label;
@@ -67,15 +70,19 @@ public final class Downloads extends Drawable {
         if (path == null || path.isEmpty()) return;
         final String kind = ext;
         d.picture = CACHE.get(path);
-        if (d.picture != null) return;
+        if (d.picture != null || UNREADABLE.contains(path)) return;
         LOADER.execute(() -> {
             final Bitmap b;
             try {
                 b = load(context, path, kind);
             } catch (Throwable e) {
-                return; // not there yet, or unreadable: the extension stays
+                UNREADABLE.add(path); // the extension stays
+                return;
             }
-            if (b == null) return;
+            if (b == null) {
+                UNREADABLE.add(path);
+                return;
+            }
             CACHE.put(path, b);
             new Handler(Looper.getMainLooper()).post(() -> {
                 d.picture = b;

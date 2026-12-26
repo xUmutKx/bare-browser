@@ -19,6 +19,9 @@ def after(s,pattern,code):
     return s[:m[0].end()]+'\n\n'+code(m[0])+s[m[0].end():]
 
 def row(s):  # finished downloads
+    # Chromium's coloured file glyph is drawn over everything else in this view: leave it out
+    s,n=re.subn(r'invoke-virtual \{v2, v0\}, Lorg/chromium/components/browser_ui/widget/async_image/AsyncImageView;->[kl]\(Landroid/graphics/drawable/Drawable;\)V','nop',s)
+    assert n==2,n
     return after(s,r'iput-object p1, p0, Lb17;->c0:'+ITEM,lambda m:
         f'    iget-object v0, p0, Lbwa;->M:Lorg/chromium/components/browser_ui/widget/async_image/AsyncImageView;\n'
         f'    iget-object v1, p1, {ITEM}->G:Ljava/lang/String;\n'
@@ -27,7 +30,7 @@ def row(s):  # finished downloads
 def running(s):
     return after(s,r'iget-object v6, v0, Lix8;->e:'+ITEM,lambda m:
         f'    iget-object v0, v1, Lux7;->M:Landroid/widget/ImageView;\n'
-        f'    iget-object v9, v6, {ITEM}->G:Ljava/lang/String;\n'
+        f'    const/4 v9, 0x0\n'
         f'    iget-object v10, v6, {ITEM}->r:Ljava/lang/String;\n'
         f'    {CALL%"v0, v9, v10"}')
 

@@ -53,8 +53,7 @@ public final class Tweaks implements View.OnAttachStateChangeListener, ViewTreeO
         if (card) {
             favicon();
         } else {
-            search();
-            corner();
+            corner(search());
         }
         return true;
     }
@@ -76,13 +75,14 @@ public final class Tweaks implements View.OnAttachStateChangeListener, ViewTreeO
     }
 
     /** The empty address bar's "Search" sits in the middle of the screen. */
-    private void search() {
+    private boolean search() {
         View bar = view.findViewById(URL_BAR);
-        if (!(bar instanceof EditText)) return;
+        if (!(bar instanceof EditText)) return false;
         EditText url = (EditText) bar;
         CharSequence hint = url.getHint();
         float shift = 0;
-        if (!url.hasFocus() && url.length() == 0 && hint != null) {
+        boolean home = !url.hasFocus() && url.length() == 0 && hint != null;
+        if (home) {
             int[] at = new int[2];
             url.getLocationInWindow(at);
             float left = at[0] - url.getTranslationX() + url.getPaddingLeft();
@@ -90,15 +90,19 @@ public final class Tweaks implements View.OnAttachStateChangeListener, ViewTreeO
             shift = Math.max(0, (view.getRootView().getWidth() - width) / 2 - left);
         }
         if (Math.abs(url.getTranslationX() - shift) > 0.5f) url.setTranslationX(shift);
+        return home;
     }
 
-    /** With the menu in the bottom bar, its empty place goes: the buttons move to the corner. */
-    private void corner() {
+    /**
+     * On the home screen the menu's place is empty, so the buttons move to the corner. Elsewhere
+     * that place holds the share button.
+     */
+    private void corner(boolean home) {
         View buttons = view.findViewById(TOOLBAR_BUTTONS);
         if (buttons == null || buttons.getWidth() == 0) return;
         int right = rightmost(buttons, 0);
         float gap = 0;
-        if (right > 0) {
+        if (home && right > 0) {
             float margin = 4 * view.getResources().getDisplayMetrics().density;
             gap = Math.max(0, view.getWidth() - (buttons.getLeft() + right) - margin);
         }
