@@ -9,7 +9,7 @@ T=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','tools','repack')
 ORIG=W+'/arm32'; IN=W+'/arm32.apk'
 FEATURES={'rename':['rename.py'],'welcome':['welcome_speed.py'],'blackmenu':['black_menu.py'],'captions':['captions.py'],
  'scroll':['scroll_invisible.py'],'backup':['plain.py'],'download':['download_line.py'],'favicons':['download_line.py','favicons.py'],
- 'progress':['progress_white.py'],'strip':['strip_icons.py'],'chip':['chip_icon.py'],'menu':['menu_edit.py'],'extras':['extras.py'],'tweaks':['tweaks.py'],
+ 'progress':['progress_white.py'],'strip':['strip_icons.py'],'chip':['chip_icon.py'],'menu':['menu_edit.py'],'extras':['extras.py'],'tweaks':['tweaks.py'],'downloads':['downloads.py'],
  'clean':['clean_links.py'],'greys':['download_line.py','favicons.py','greys.py'],'amoled':['amoled.py'],'icon':['icon.py']}
 ARGS={'clean_links.py':[W+'/r8.jar',W+'/clout'],'amoled.py':[W+'/public.xml'],'icon.py':[W+'/chk/res',IN]}
 def tree(d):

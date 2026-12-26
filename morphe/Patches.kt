@@ -212,6 +212,15 @@ val tweaksPatch = bytecodePatch(
     execute { replaceClasses("tweaks") }
 }
 
+val downloadsPatch = bytecodePatch(
+    name = "İndirilenler: ikon, seçme, sıralama",
+    description = "APK kendi ikonuyla, diğerleri önizleme ya da uzantıyla; uzun basınca seçim; en yeni en üstte.",
+) {
+    compatibleWith(BARE)
+    dependsOn(runtime)
+    execute { replaceClasses("downloads") }
+}
+
 val cleanLinksPatch = bytecodePatch(
     name = "Temiz link",
     description = "Kopyalanan ve paylaşılan linklerden takip parametreleri silinir.",
